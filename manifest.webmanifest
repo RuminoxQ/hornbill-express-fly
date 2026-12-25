@@ -1,0 +1,16 @@
+{
+  "name": "Hornbill Express",
+  "short_name": "Hornbill",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "background_color": "#ffd98e",
+  "theme_color": "#1d1a24",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}
