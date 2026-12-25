@@ -4,7 +4,7 @@ Fly kuih across Kuching before the river rises. A browser game made for event bo
 
 ## Play
 
-Steer with a finger, the arrow keys or the left stick. Drop kuih on the glowing rings. Each delivery pushes the river down, and flying low doubles your tips.
+Steer with a finger, WASD or the arrow keys, or a controller's left stick. Drop kuih on the glowing rings. Each delivery pushes the river down, and flying low doubles your tips.
 
 ## Run it locally
 

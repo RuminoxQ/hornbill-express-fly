@@ -30,7 +30,7 @@
   <div id="hint" class="hidden"><b id="hintT"></b><span id="hintP"></span></div>
   <div id="stick" class="hidden"><i></i></div>
   <button id="dropBtn" type="button"><svg viewBox="0 0 24 24"><path d="M12 4v15M5 12l7 7 7-7"/></svg>Drop</button>
-  <div id="keys"><span><kbd>Arrows</kbd>Steer</span><span><kbd>Space</kbd>Drop</span><span><kbd>Shift</kbd>Dive</span><span><kbd>P</kbd>Pause</span></div>
+  <div id="keys"><span><kbd>WASD or arrows</kbd>Steer</span><span><kbd>Space</kbd>Drop</span><span><kbd>Shift</kbd>Dive</span><span><kbd>P</kbd>Pause</span></div>
 </div>
 
 <main id="ui">
@@ -76,11 +76,13 @@
       <button id="resume" class="btn" type="button">Keep flying</button>
       <label>Music<input type="range" min="0" max="100" data-set="music"></label>
       <label>Effects<input type="range" min="0" max="100" data-set="sfx"></label>
-      <label>Steering<select data-set="steering"><option value="drag">Drag</option><option value="stick">On-screen stick</option></select></label>
+      <label class="pc">Steering<select data-set="mouse"><option value="keys">Keyboard, controller</option><option value="mouse">Mouse too</option></select></label>
+      <label class="fingers">Touch steering<select data-set="steering"><option value="drag">Drag</option><option value="stick">On-screen stick</option></select></label>
       <label>Up is down (pilot style)<input type="checkbox" data-set="invert"></label>
       <label>Help me aim drops<input type="checkbox" data-set="aimHelp"></label>
       <label>Less motion and flashing<input type="checkbox" data-set="reduceMotion"></label>
       <label>Colour-blind colours<input type="checkbox" data-set="colorBlind"></label>
+      <div id="controls" class="pc"><p><b>Keyboard</b><span>WASD or arrows steer, Space drops, Shift dives, P pauses</span></p><p><b>Controller</b><span>Left stick steers, A or Cross drops, right trigger dives, Start pauses</span></p><p id="padState" role="status"></p></div>
       <div class="two" id="pauseRow"><button id="restart" class="btn line" type="button">Restart</button><button id="quit" class="btn line" type="button">Quit</button></div>
       <button id="setBack" class="btn" type="button">Done</button>
     </div>
