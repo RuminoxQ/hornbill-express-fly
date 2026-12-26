@@ -6,7 +6,7 @@ const C = (c) => new THREE.Color(c);
 // colours shared by every shader; view.js moves them with the time of day
 export const U = {
   top: { value: C('#3f9fd8') }, hor: { value: C('#dff3f2') }, sunC: { value: C('#fff2d6') }, sunD: { value: new THREE.Vector3(0, 1, 0) }, rim: { value: 0.5 }, night: { value: 0 },
-  mt: { value: C('#86b7b0') }, cl: { value: C('#ffffff') }, clS: { value: C('#b9cfe0') }, s: { value: 0 }, t: { value: 0 }, wake: { value: new THREE.Vector3() }, deep: { value: C('#12777c') }, near: { value: C('#4fd0c4') }, foam: { value: 1 }, start: { value: 0 },
+  mt: { value: C('#86b7b0') }, cl: { value: C('#ffffff') }, clS: { value: C('#b9cfe0') }, s: { value: 0 }, t: { value: 0 }, wake: { value: new THREE.Vector3() }, deep: { value: C('#12777c') }, near: { value: C('#4fd0c4') }, close: { value: 0 }, foam: { value: 1 }, start: { value: 0 },
 };
 const NOISE = 'float h21(vec2 p){p=fract(p*vec2(.1234,.4562));p+=dot(p,p+45.32);return fract(p.x*p.y*95.43);}float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}';
 
@@ -49,11 +49,11 @@ export function buildSky() {
     fragmentShader: 'uniform vec3 a,b,c,d;uniform float n;varying vec3 p;void main(){vec3 v=normalize(p);vec3 k=mix(b,a,smoothstep(-.02,.55,pow(max(v.y,0.),.8)));float s=max(dot(v,d),0.);k+=c*(pow(s,6.)*.16+pow(s,60.)*.3)*(1.-n*.6);k=mix(k,c*1.5,smoothstep(.9988,.9992,s)*step(.0,v.y));gl_FragColor=vec4(k,1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' }));
 }
 
-// three hand-drawn ridges, paler with distance; the middle one is Santubong
+// three hand-drawn ridges, paler with distance
 export function buildRidges() {
   const g = new THREE.Group(), rnd = rng(12), ph = Array.from({ length: 12 }, () => rnd() * 6.28);
   const bump = (x, c, w, h) => h * Math.exp(-(((x - c) / w) ** 2)), wob = (x, k, i) => Math.sin(x * k + ph[i]) + 0.5 * Math.sin(x * k * 2.3 + ph[i + 1]) + 0.28 * Math.sin(x * k * 5.1 + ph[i + 2]);
-  const prof = [(x) => 20 + wob(x, 0.02, 0) * 6 + bump(x, 120, 70, 16) + bump(x, -170, 60, 20), (x) => 7 + wob(x, 0.03, 3) * 3 + bump(x, 8, 26, 54) + bump(x, -30, 34, 34) + bump(x, 52, 30, 24) + bump(x, -150, 50, 14), (x) => 5 + wob(x, 0.05, 6) * 2.4 + bump(x, -95, 40, 13) + bump(x, 105, 46, 15)];
+  const prof = [(x) => 20 + wob(x, 0.02, 0) * 6 + bump(x, 120, 70, 16) + bump(x, -170, 60, 20), (x) => 7 + wob(x, 0.03, 3) * 3 + bump(x, -150, 50, 14) + bump(x, 150, 44, 11), (x) => 5 + wob(x, 0.05, 6) * 2.4 + bump(x, -95, 40, 13) + bump(x, 105, 46, 15)];
   prof.forEach((f, i) => {
     const N = 260, W = 640, pos = [], uv = [], idx = []; for (let k = 0; k <= N; k++) { const x = (k / N - 0.5) * W, h = Math.max(2, f(x)); pos.push(x, -14, 0, x, h, 0); uv.push(x, 0, h, 1); if (k < N) { const j = k * 2; idx.push(j, j + 2, j + 1, j + 1, j + 2, j + 3); } }
     const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); q.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); q.setIndex(idx);
@@ -76,6 +76,27 @@ export function buildClouds() {
   const g = new THREE.Group(), r = rng(21); g.userData.items = [];
   for (let i = 0; i < 2; i++) { const geo = new THREE.PlaneGeometry(1, 0.5), mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { m: { value: cloudTexture(5 + i * 9) }, a: U.cl, b: U.clS, h: U.hor }, vertexShader: 'varying vec2 u;varying float f;void main(){u=uv;vec4 w=modelMatrix*vec4(position,1.);f=smoothstep(24.,64.,w.y);gl_Position=projectionMatrix*viewMatrix*w;}', fragmentShader: 'uniform sampler2D m;uniform vec3 a,b,h;varying vec2 u;varying float f;void main(){vec4 t=texture2D(m,u);vec3 k=mix(b,a,smoothstep(.1,.85,t.r));k=mix(mix(k,h,.5),k,f);gl_FragColor=vec4(k,t.a*.96);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' });
     for (let k = 0; k < 7; k++) { const m = new THREE.Mesh(geo, mat), w = 50 + r() * r() * 150; m.scale.set(w * (r() < 0.5 ? -1 : 1), w, 1); m.material.side = THREE.DoubleSide; m.position.set(((k + r() * 0.8) / 7 - 0.5) * 560, 58 + r() * 78, -330 + i * 8); m.renderOrder = -12 + i; g.add(m); } }
+  return g;
+}
+
+// Mount Santubong: a steep forested massif with a long shoulder, worn into ridges and gullies
+export function buildSantubong(clouds) {
+  const r = rng(77), T = Array.from({ length: 4096 }, () => r()), at = (i, j) => T[((i & 63) + (j & 63) * 64)], sm = (t) => t * t * (3 - 2 * t);
+  const n2 = (x, y) => { const i = Math.floor(x), j = Math.floor(y), u = sm(x - i), v = sm(y - j); return (at(i, j) * (1 - u) + at(i + 1, j) * u) * (1 - v) + (at(i, j + 1) * (1 - u) + at(i + 1, j + 1) * u) * v; }, ridge = (x, y) => 1 - Math.abs(2 * n2(x, y) - 1);
+  const K = [[-150, 0], [-118, 7], [-92, 16], [-68, 25], [-50, 31], [-36, 42], [-22, 50], [-10, 58], [2, 71], [10, 74], [18, 68], [27, 52], [38, 41], [52, 35], [68, 24], [88, 14], [116, 6], [150, 0]];
+  const top = (x) => { let i = 0; while (i < K.length - 2 && K[i + 1][0] < x) i++; return K[i][1] + (K[i + 1][1] - K[i][1]) * sm(Math.max(0, Math.min(1, (x - K[i][0]) / (K[i + 1][0] - K[i][0])))); };
+  const NX = 190, NZ = 70, P = [], I = [], W = 300, D = 130; for (let i = 0; i <= NX; i++) for (let j = 0; j <= NZ; j++) {
+    const x = (i / NX - 0.5) * W, z = (j / NZ - 0.5) * D, m = top(x), w = 15 + m * 0.42, d = Math.abs(z + 6 * Math.sin(x * 0.05)) / w, spur = ridge(x * 0.075 + z * 0.02, z * 0.028 + 5), fine = ridge(x * 0.19 + 9, z * 0.11), body = Math.exp(-(d ** 1.45));
+    let h = m * body * (1 - 0.42 * (1 - spur) * Math.min(1, d * 1.7) - 0.17 * (1 - fine) * Math.min(1, d * 2.4)) + (n2(x * 0.45, z * 0.45) - 0.5) * 2.2 * Math.min(1, m / 20); h += 5 * Math.exp(-(((z - 44) / 14) ** 2)) * Math.min(1, m / 12) * n2(x * 0.07 + 3, 2); P.push(x, h - 5, z); if (i < NX && j < NZ) { const a = i * (NZ + 1) + j, b = a + NZ + 1; I.push(a, a + 1, b, b, a + 1, b + 1); } }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setIndex(I); geo.computeVertexNormals();
+  const mat = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { b: U.hor, m: U.mt, c: U.sunC, d: U.sunD, a: U.top, k: U.close, n: U.night }, vertexShader: 'varying vec3 p,nn;void main(){p=position;nn=mat3(modelMatrix)*normal;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader: `uniform vec3 a,b,c,d,m;uniform float k,n;varying vec3 p,nn;${NOISE}void main(){vec3 N=normalize(nn);float cr=vn(p.xz*1.7+p.y*.9),big=vn(p.xz*.16+p.y*.05),sm=vn(vec2(p.x*3.1+p.z,p.y*3.4));float up=N.y;
+  vec3 g=mix(vec3(.05,.16,.07),vec3(.16,.33,.10),cr*.75+big*.35);g=mix(g,vec3(.30,.42,.13),smoothstep(.72,.95,big)*.5);
+  float band=vn(vec2(p.x*.35,p.y*1.5));float cliff=smoothstep(.42,.24,up+(big-.5)*.24)*smoothstep(10.,24.,p.y);vec3 rock=mix(vec3(.33,.29,.25),vec3(.58,.52,.45),band*.7+sm*.3);g=mix(g,rock,cliff*.85);
+  N=normalize(N+vec3(cr-.5,0.,sm-.5)*.65*(1.-cliff*.5));float l=max(dot(N,normalize(d+vec3(0.,.12,.55))),0.);vec3 q=g*(c*l*1.75+mix(b,a,.45)*(.42+.4*up));q*=mix(1.,.42,n);q=mix(q,m*(.45+.75*l)*mix(1.,.8,n),clamp(.3*(1.-k*.55)+.45*n,0.,.8));
+  float far=mix(.3,.1,k),foot=mix(.9,.62,k)*pow(clamp(1.-(p.y+3.)/mix(34.,17.,k),0.,1.),1.4);q=mix(q,b,clamp(far+foot,0.,1.));gl_FragColor=vec4(q,1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}` });
+  const g = new THREE.Group(), body = new THREE.Mesh(geo, mat); body.renderOrder = -15; g.add(body); g.userData.mist = []; // a few soft clouds resting on the slopes
+  const src = clouds.children; for (const [x, y, z, w, i] of [[52, 40, 34, 52, 0], [-44, 36, 40, 60, 9], [38, 55, 24, 34, 3], [66, 27, 44, 58, 11], [-78, 20, 46, 64, 5]]) { const m = new THREE.Mesh(src[i].geometry, src[i].material); m.position.set(x, y, z); m.scale.set(w, w * 0.62, 1); m.renderOrder = -5; m.userData.x = x; g.userData.mist.push(m); g.add(m); }
   return g;
 }
 

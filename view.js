@@ -1,7 +1,7 @@
 // Hornbill Express · © 2026 Kiu Kwan Tai. All rights reserved.
 // Draws a Flight: chase camera behind the bird, 40 m scenery blocks, light by time of day.
 import { THREE, BAKED, buildBird, buildChunk, copy, shared, CHUNK } from './models.js';
-import { U, Finish, buildSky, buildRidges, buildClouds, waterMaterial, edgeLight } from './fx.js';
+import { U, Finish, buildSky, buildRidges, buildSantubong, buildClouds, waterMaterial, edgeLight } from './fx.js';
 import { districtAt, DISTRICTS, LAP, STREET, clamp } from './game.js';
 
 const TOD = {
@@ -24,7 +24,7 @@ export class View {
     this.scene.fog = new THREE.Fog('#ffffff', 60, 215); this.hemi = new THREE.HemisphereLight('#fff', '#888', 1.6); this.sun = new THREE.DirectionalLight('#fff', 3); this.scene.add(this.hemi, this.sun, this.sun.target);
     Object.assign(this.sun.shadow.camera, { left: -30, right: 30, top: 34, bottom: -24, near: 1, far: 130 }); this.sun.shadow.bias = -0.0008; this.sun.shadow.normalBias = 0.05;
     const basic = (o) => new THREE.MeshBasicMaterial(o);
-    this.sky = buildSky(); this.sky.renderOrder = -20; this.mt = buildRidges(); this.clouds = buildClouds(); this.bg = new THREE.Group();
+    this.sky = buildSky(); this.sky.renderOrder = -20; this.mt = buildRidges(); this.clouds = buildClouds(); this.peak = buildSantubong(this.clouds); this.peak.position.set(6, 0, -292); this.near = 0; this.bg = new THREE.Group(); this.bg.add(this.peak);
     this.stars = this.points(150, () => V(Math.random() * 520 - 260, 25 + Math.random() * 190, -290), 2.2); this.stars.material.sizeAttenuation = false;
     this.water = new THREE.Mesh(new THREE.PlaneGeometry(900, 900), waterMaterial()); this.water.rotation.x = -Math.PI / 2; this.water.receiveShadow = true;
     this.blob = new THREE.Mesh(new THREE.CircleGeometry(1, 24).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { o: { value: 0.3 } }, vertexShader: 'varying vec2 q;void main(){q=position.xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'uniform float o;varying vec2 q;void main(){float r=length(q);gl_FragColor=vec4(.03,.06,.1,o*1.5*pow(max(1.-r,0.),.8));}' }));
@@ -131,7 +131,7 @@ export class View {
       const side = (P ? 0 : 2.1) * (1 - u), tx = f.x + Math.cos(a) * -side, tz = Math.sin(a) * side, l = V(tx, f.y + (P ? -0.35 : 0.35), tz); look.lerp(l, 1 - u ** 2.4); c.lookAt(look); }
     else { c.position.set(this.camP.x + Math.sin(t * 71) * w, this.camP.y + Math.sin(t * 57) * w, back); c.lookAt(look); }
     this.sky.position.copy(c.position); this.water.position.x = c.position.x; this.bg.position.set(c.position.x, 0, c.position.z); if (this.bgYaw === undefined || k < 1) { const d = c.getWorldDirection(V(0, 0, 0)); this.bgYaw = Math.atan2(-d.x, -d.z); } else this.bgYaw *= 1 - Math.min(1, dt * 4); this.bg.rotation.y = this.bgYaw;
-    const ms = districtAt(s).info.id === 'sea' ? 1.35 : 1; this.mt.scale.y += (ms - this.mt.scale.y) * Math.min(1, dt); this.mt.children.forEach((m) => { m.position.x = -f.x * m.userData.k; }); this.clouds.position.x = -((t * 0.7) % 90) + 45;
+    const Q = districtAt(s), want = Q.info.id === 'sea' ? 0.35 + 0.65 * Math.min(1, Q.d / 520) : 0; this.near = opts.cut ? want : this.near + (want - this.near) * Math.min(1, dt * 0.6); const nr = this.near; U.close.value = nr; this.peak.scale.set(1.22 + nr * 0.5, 1 + nr * 0.55, 1 + nr * 0.6); this.peak.position.set(6 - f.x * 0.3 + nr * 8, 0, -292 + nr * 34); this.peak.userData.mist.forEach((m, i) => { m.position.x = m.userData.x + Math.sin(t * 0.05 + i * 2) * 9; }); this.mt.children.forEach((m) => { m.position.x = -f.x * m.userData.k; }); this.clouds.position.x = -((t * 0.7) % 90) + 45;
     const wide = clamp((f.speed - 13) / 14, 0, 1) * 5 + (f.vy < -8 ? 3 : 0), fv = (this.portrait ? 72 : 60) + (calm ? 0 : wide); this.fovNow = this.fovNow ? this.fovNow + (fv - this.fovNow) * Math.min(1, dt * 3) : fv; if (Math.abs(c.fov - this.fovNow) > 0.02) { c.fov = this.fovNow; c.updateProjectionMatrix(); }
     if (this.fin.ok && LEVELS[this.level].fin) this.fin.render(this.scene, c); else { this.r.setRenderTarget(null); this.r.render(this.scene, c); this.fin.info = { calls: this.r.info.render.calls, tris: this.r.info.render.triangles }; } if (!opts.noAdapt) this.adapt(dt);
   }
