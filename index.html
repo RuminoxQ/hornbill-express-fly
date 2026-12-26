@@ -82,11 +82,12 @@
       <label>Effects<input type="range" min="0" max="100" data-set="sfx"></label>
       <label class="pc">Steering<select data-set="mouse"><option value="keys">Keyboard, controller</option><option value="mouse">Mouse too</option></select></label>
       <label class="fingers">Touch steering<select data-set="steering"><option value="drag">Drag</option><option value="stick">On-screen stick</option></select></label>
+      <label>Dive speed<span class="val"><output data-out="diveSpeed"></output><input type="range" min="70" max="180" step="10" data-set="diveSpeed" aria-label="Dive speed"></span></label>
       <label>Up is down (pilot style)<input type="checkbox" data-set="invert"></label>
       <label>Help me aim drops<input type="checkbox" data-set="aimHelp"></label>
       <label>Less motion and flashing<input type="checkbox" data-set="reduceMotion"></label>
       <label>Colour-blind colours<input type="checkbox" data-set="colorBlind"></label>
-      <div id="controls" class="pc"><p><b>Keyboard</b><span>WASD or arrows steer, Space drops, Shift dives, P pauses</span></p><p><b>Controller</b><span>Left stick steers, A or Cross drops, right trigger dives, Start pauses</span></p><p id="padState" role="status"></p></div>
+      <div id="controls" class="pc"><p><b>Keyboard</b><span>WASD or arrows steer, Space drops, Shift dives, P pauses</span></p><p><b>Controller</b><span>Left stick steers, A or Cross drops, squeeze a trigger to dive (harder is faster), Start pauses</span></p><p id="padState" role="status"></p></div>
       <div class="two" id="pauseRow"><button id="restart" class="btn line" type="button">Restart</button><button id="quit" class="btn line" type="button">Quit</button></div>
       <button id="setBack" class="btn" type="button">Done</button>
     </div>
@@ -105,7 +106,7 @@
         <fieldset><legend>Flight</legend>
           <label>Time limit<select data-set="timeLimit" data-num><option value="0">Off</option><option value="90">90 s</option><option value="120">2 min</option></select></label>
           <label>Difficulty<select data-set="difficulty"><option value="easy">Easy</option><option value="normal">Normal</option><option value="hard">Hard</option></select></label>
-          <label>Practice for new players<input type="checkbox" data-set="practice"></label><label>Day and night<input type="checkbox" data-set="dayNight"></label><label>Help aim drops<input type="checkbox" data-set="aimHelp"></label></fieldset>
+          <label>Dive speed<span class="val"><output data-out="diveSpeed"></output><input type="range" min="70" max="180" step="10" data-set="diveSpeed" aria-label="Dive speed"></span></label><label>Practice for new players<input type="checkbox" data-set="practice"></label><label>Day and night<input type="checkbox" data-set="dayNight"></label><label>Help aim drops<input type="checkbox" data-set="aimHelp"></label></fieldset>
         <fieldset><legend>Scores</legend>
           <label>Block rude names<input type="checkbox" data-set="blockRude"></label><label>New board every day<input type="checkbox" data-set="dailyReset"></label>
           <label>Show on TV<select data-set="tvTop" data-num><option value="5">Top 5</option><option value="8">Top 8</option></select></label>

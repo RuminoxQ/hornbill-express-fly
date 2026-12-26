@@ -125,3 +125,5 @@ input[type=range] { width: 150px; accent-color: var(--ink); height: 32px; } inpu
 @media (min-width: 760px) { #menu .icon { height: 82px; } .foot { width: 460px; } #s-title { padding-top: 52px; } #tagline { font-size: 21px; max-width: 420px; } #tape { width: 46px; } }
 @media (max-height: 520px) and (orientation: landscape) { .logo.art { font-size: 54px; } #tagline { font-size: 15px; margin-top: 10px; } .foot { width: 380px; } #menu .icon { height: 56px; } #menu .icon span { font-size: 12px; } #banner { top: 22%; } #banner b { font-size: 34px; } #bestLine { display: none; } }
 @media (prefers-reduced-motion: reduce) { #s-title > div, .end .sheet, .end > h1, #lives.hurt { animation: none; } }
+
+.val { display: flex; align-items: center; gap: 10px; } .val output { min-width: 48px; text-align: right; font-weight: 800; font-variant-numeric: tabular-nums; }

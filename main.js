@@ -24,7 +24,7 @@ const stickOn = () => { const on = S().steering === 'stick' && device === 'touch
 function apply() {
   const s = S(); A.set({ music: s.music / 100, sfx: s.sfx / 100, master: s.master / 100 }); document.body.classList.toggle('calm', s.reduceMotion); document.body.classList.toggle('kiosk', s.kiosk); stickOn();
   $('flyBtn').textContent = s.kiosk ? (coarse ? 'Tap to fly' : 'Press any button to fly') : 'Fly'; $('eventLine').classList.toggle('hidden', !(s.showEvent && s.eventName)); $('eventLine').textContent = s.eventName; $('prizeLine').classList.toggle('hidden', !(s.showPrize && s.prizeText)); $('prizeLine').textContent = s.prizeText;
-  $('attractList').innerHTML = rows(5); { const b = store.top(1)[0]; $('bestLine').classList.toggle('hidden', !b || s.kiosk); if (b) $('bestLine').textContent = `${s.dailyReset ? 'Best today' : 'Best'}: ${b.name}, ${metres(b.dist)}`; } if (flight) flight.set = { ...flight.set, aimHelp: s.aimHelp };
+  $('attractList').innerHTML = rows(5); { const b = store.top(1)[0]; $('bestLine').classList.toggle('hidden', !b || s.kiosk); if (b) $('bestLine').textContent = `${s.dailyReset ? 'Best today' : 'Best'}: ${b.name}, ${metres(b.dist)}`; } document.querySelectorAll('[data-out]').forEach((o) => { o.textContent = s[o.dataset.out] + '%'; }); if (flight) flight.set = { ...flight.set, aimHelp: s.aimHelp, diveSpeed: s.diveSpeed };
 }
 const rows = (n) => store.top(n).map((r, i) => `<li><b>${i + 1}</b><span>${esc(r.name)}</span><i>${metres(r.dist)}</i></li>`).join('') || '<li><span>No flights yet. Be the first!</span></li>';
 function toast(t, sub = '', cls = '') { const e = document.createElement('div'); e.className = 'toast ' + cls; e.innerHTML = `<b>${esc(t)}</b>${esc(sub)}`; $('toasts').append(e); setTimeout(() => e.remove(), 1700); while ($('toasts').children.length > 2) $('toasts').firstChild.remove(); }
@@ -140,7 +140,7 @@ document.addEventListener('contextmenu', (e) => e.preventDefault());
 let padWas = {}, padMoveT = 0;
 function pads() {
   let p = null; try { p = [...(navigator.getGamepads ? navigator.getGamepads() : [])].find((g) => g && g.connected && g.buttons.length > 3); } catch (e) { /* blocked */ } if (!p) return null;
-  const b = (i) => !!(p.buttons[i] && (p.buttons[i].pressed || p.buttons[i].value > 0.4)), dz = (v) => (Math.abs(v || 0) < 0.18 ? 0 : v), x = dz(p.axes[0]) || (b(15) - b(14)), y = dz(p.axes[1]) || (b(13) - b(12)), is = { a: b(0), b: b(1), dive: b(7) || b(6), start: b(9), any: p.buttons.some((q) => q.pressed) }, hit = (k) => is[k] && !padWas[k], out = { x, y: -y, dive: is.dive, p };
+  const b = (i) => !!(p.buttons[i] && (p.buttons[i].pressed || p.buttons[i].value > 0.4)), dz = (v) => (Math.abs(v || 0) < 0.18 ? 0 : v), x = dz(p.axes[0]) || (b(15) - b(14)), y = dz(p.axes[1]) || (b(13) - b(12)), is = { a: b(0), b: b(1), dive: [6, 7].reduce((m, i) => { const q = p.buttons[i]; if (!q) return m; const v = q.value > 0 ? q.value : q.pressed ? 1 : 0; return Math.max(m, v > 0.08 ? 0.35 + 0.65 * Math.min(1, v / 0.95) : 0); }, 0), start: b(9), any: p.buttons.some((q) => q.pressed) }, hit = (k) => is[k] && !padWas[k], out = { x, y: -y, dive: is.dive, p };
   if (is.any || x || y) useDevice('pad');
   if (mode === 'play') { if (hit('a')) drop(); if (hit('start')) pause(); }
   else if (mode === 'title' && S().kiosk) { if (hit('any')) start(); }
@@ -197,7 +197,7 @@ let prev = now();
 export function step(dt) {
   const pad = pads(), s = S();
   if (mode === 'play' && flight) {
-    const inv = s.invert ? -1 : 1; let ix = keys.has('r') - keys.has('l') + stickV[0], iy = keys.has('u') - keys.has('d') + stickV[1]; if (pad) { ix += pad.x; iy += pad.y; } if (ix || iy) inp.tx = inp.ty = null; inp.ix = clamp(ix, -1, 1); inp.iy = clamp(iy, -1, 1) * inv; inp.dive = keys.has('dive') || fingers.size > 1 || !!(pad && pad.dive); if (!drag) inp.tx = inp.ty = null;
+    const inv = s.invert ? -1 : 1; let ix = keys.has('r') - keys.has('l') + stickV[0], iy = keys.has('u') - keys.has('d') + stickV[1]; if (pad) { ix += pad.x; iy += pad.y; } if (ix || iy) inp.tx = inp.ty = null; inp.ix = clamp(ix, -1, 1); inp.iy = clamp(iy, -1, 1) * inv; inp.dive = keys.has('dive') || fingers.size > 1 ? 1 : pad ? pad.dive : 0; if (!drag) inp.tx = inp.ty = null;
     if (intro < 1) { intro = Math.min(1, intro + dt / INTRO); if (intro > 0.62) $('hud').classList.remove('intro'); } flight.update(dt, inp); events(); drawHud(); if (flight.dead && flight.deadT > 1.5) finish();
   } else if (!flight && demo) { demo.inv = 9; demo.water = 0; demo.update(dt * 0.8, { tx: Math.sin(demo.time * 0.5) * 1.8 - 1, ty: 3.5 + Math.sin(demo.time * 0.8) * 0.7 }); demo.events.length = 0; if (demo.s > 690) newDemo(); }
   const f = flight || demo; if (!f) return; const menu = f === demo;

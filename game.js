@@ -124,7 +124,7 @@ export class Flight {
     let wx, wy;
     if (inp.tx !== undefined && inp.tx !== null) { wx = clamp((inp.tx - this.x) * 9, -17, 17); wy = clamp((inp.ty - this.y) * 9, -14, 14); }
     else { wx = (inp.ix || 0) * 12.5; wy = (inp.iy || 0) * 9.5; }
-    if (inp.dive) wy = -15;
+    if (inp.dive) wy = Math.min(wy, -15 * ((this.set.diveSpeed || 100) / 100) * Math.min(1, +inp.dive)); // dive: 0 to 1, how far the trigger is pressed
     if (Math.abs(wx) + Math.abs(wy) > 3) this.steps.steer = true;
     this.vx += (wx - this.vx) * Math.min(1, dt * 9); this.vy += (wy - this.vy) * Math.min(1, dt * 9);
     this.x += this.vx * dt; this.y += this.vy * dt;
