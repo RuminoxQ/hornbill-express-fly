@@ -146,7 +146,7 @@ export class View {
   }
   // a small picture of a courier, drawn with the same renderer
   picture(cv, id) {
-    if (!this.ps) { this.ps = new THREE.Scene(); this.ps.add(new THREE.HemisphereLight('#ffffff', '#b8a890', 2.2)); const l = new THREE.DirectionalLight('#fff2d6', 2.6); l.position.set(-4, 6, -5); this.ps.add(l); this.pc = new THREE.PerspectiveCamera(32, 1, 0.1, 50); this.pc.position.set(-6.6, 1.9, -6.2); this.pc.lookAt(0, -0.05, -0.15); this.pb = {}; }
+    if (!this.ps) { this.ps = new THREE.Scene(); this.ps.add(new THREE.HemisphereLight('#ffffff', '#b8a890', 2.2)); const l = new THREE.DirectionalLight('#fff2d6', 2.6); l.position.set(-4, 6, -5); this.ps.add(l); this.pc = new THREE.PerspectiveCamera(32, 1, 0.1, 50); this.pc.position.set(-3.7, 1, -4.5); this.pc.lookAt(0.12, 0.16, -0.72); this.pb = {}; }
     const b = this.pb[id] || (this.pb[id] = buildBird(id)); b.userData.wings.forEach((w, i) => { w.rotation.z = i ? 0.75 : -0.75; w.userData.outer.rotation.z = -0.25; }); this.ps.add(b); const r = this.r, pr = r.getPixelRatio(), sh = r.shadowMap.enabled; r.shadowMap.enabled = false; r.setPixelRatio(1); r.setSize(cv.width, cv.height, false); r.setClearColor(0, 0); r.setClearAlpha(0); r.render(this.ps, this.pc);
     const x = cv.getContext('2d'); x.clearRect(0, 0, cv.width, cv.height); x.drawImage(r.domElement, 0, 0); this.ps.remove(b); r.shadowMap.enabled = sh; r.setPixelRatio(pr); this.resize();
   }
