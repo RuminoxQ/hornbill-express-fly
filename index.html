@@ -87,12 +87,13 @@
       <label>Help me aim drops<input type="checkbox" data-set="aimHelp"></label>
       <label>Less motion and flashing<input type="checkbox" data-set="reduceMotion"></label>
       <label>Colour-blind colours<input type="checkbox" data-set="colorBlind"></label>
-      <div id="controls" class="pc"><p><b>Keyboard</b><span>WASD or arrows steer, Space drops, Shift dives, P pauses</span></p><p><b>Controller</b><span>Left stick steers, A or Cross drops, squeeze a trigger to dive (harder is faster), Start pauses</span></p><p id="padState" role="status"></p></div>
+      <div id="controls" class="pc"><p><b>Keyboard</b><span id="cKeys"></span></p><p><b>Controller</b><span id="cPad"></span></p><p id="padState" role="status"></p><button id="changeKeys" class="btn line" type="button">Change keys and buttons</button></div>
       <div class="two" id="pauseRow"><button id="restart" class="btn line" type="button">Restart</button><button id="quit" class="btn line" type="button">Quit</button></div>
       <button id="setBack" class="btn" type="button">Done</button>
     </div>
   </section>
 
+  <section id="s-keys" class="screen end dim hidden"><h1>Keys and buttons</h1><div class="sheet"><p class="mute" id="kNote">Choose one, then press the key or button you want.</p><div id="kTable"></div><label>Steer with<select id="kStick"><option value="0">Left stick</option><option value="1">Right stick</option></select></label><p class="mute">Arrow keys and the D-pad also steer, unless you give them another job.</p><div class="two"><button id="kReset" class="btn line" type="button">Reset all</button><button id="kDone" class="btn" type="button">Done</button></div></div></section>
   <section id="s-couriers" class="screen end dim hidden"><h1>Pick your hornbill</h1><div class="sheet"><div id="birds"></div><button class="btn back" type="button">Done</button></div></section>
   <section id="s-passport" class="screen end dim hidden"><h1>Landmark passport</h1><div class="sheet"><label class="stack">Your name<input id="ppName" type="text" maxlength="12" autocomplete="off" spellcheck="false"></label><div id="stamps"></div><p id="ppNote" class="mute"></p><button class="btn back" type="button">Done</button></div></section>
   <section id="s-board" class="screen end dim hidden"><h1 id="boardTitle">Best flights today</h1><div class="sheet"><ol class="table" id="boardList"></ol><button class="btn back" type="button">Done</button></div></section>
@@ -106,7 +107,7 @@
         <fieldset><legend>Flight</legend>
           <label>Time limit<select data-set="timeLimit" data-num><option value="0">Off</option><option value="90">90 s</option><option value="120">2 min</option></select></label>
           <label>Difficulty<select data-set="difficulty"><option value="easy">Easy</option><option value="normal">Normal</option><option value="hard">Hard</option></select></label>
-          <label>Dive speed<span class="val"><output data-out="diveSpeed"></output><input type="range" min="70" max="180" step="10" data-set="diveSpeed" aria-label="Dive speed"></span></label><label>Practice for new players<input type="checkbox" data-set="practice"></label><label>Day and night<input type="checkbox" data-set="dayNight"></label><label>Help aim drops<input type="checkbox" data-set="aimHelp"></label></fieldset>
+          <label>Dive speed<span class="val"><output data-out="diveSpeed"></output><input type="range" min="70" max="180" step="10" data-set="diveSpeed" aria-label="Dive speed"></span></label><button id="staffKeys" class="small" type="button">Keys and buttons</button><label>Practice for new players<input type="checkbox" data-set="practice"></label><label>Day and night<input type="checkbox" data-set="dayNight"></label><label>Help aim drops<input type="checkbox" data-set="aimHelp"></label></fieldset>
         <fieldset><legend>Scores</legend>
           <label>Block rude names<input type="checkbox" data-set="blockRude"></label><label>New board every day<input type="checkbox" data-set="dailyReset"></label>
           <label>Show on TV<select data-set="tvTop" data-num><option value="5">Top 5</option><option value="8">Top 8</option></select></label>

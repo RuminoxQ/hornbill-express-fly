@@ -6,6 +6,7 @@ import { BIRDS } from './models.js';
 import * as store from './store.js';
 import { Audio } from './audio.js';
 import { cleanName, isRude, MAX_NAME } from './names.js';
+import * as C from './controls.js';
 import { BUILD, sig } from './config.js';
 
 const $ = (id) => document.getElementById(id), S = () => store.db.settings, now = () => performance.now();
@@ -17,9 +18,15 @@ const AREAS = ['waterfront', 'bazaar', 'kampung', 'santubong'], preview = AREAS.
 const timers = {}; const stop = (k) => { clearInterval(timers[k]); delete timers[k]; };
 
 // ------------------------------------------------------------ screens
-const SCREENS = ['title', 'over', 'name', 'settings', 'couriers', 'passport', 'board', 'pin', 'staff', 'loading'];
+const SCREENS = ['title', 'over', 'name', 'settings', 'keys', 'couriers', 'passport', 'board', 'pin', 'staff', 'loading'];
 function show(id) { SCREENS.forEach((s) => $('s-' + s).classList.toggle('hidden', s !== id)); $('hud').classList.toggle('hidden', mode !== 'play'); if (id && device !== 'touch') { const b = $('s-' + id).querySelector('button:not([disabled]):not(.hidden)'); if (b) b.focus({ preventScroll: true }); } }
-function useDevice(d) { if (device === d) return; device = d; document.body.classList.toggle('keysin', d === 'keys' || d === 'pad'); $('padKeys').classList.toggle('hidden', d !== 'pad'); const K = $('keys').querySelectorAll('kbd'); ['WASD or arrows', 'Space', 'Shift', 'P'].forEach((k, i) => { K[i].textContent = d === 'pad' ? ['Stick', 'A', 'RT', 'Start'][i] : k; }); stickOn(); hintKey = ''; }
+function useDevice(d) { if (device === d) return; device = d; document.body.classList.toggle('keysin', d === 'keys' || d === 'pad'); $('padKeys').classList.toggle('hidden', d !== 'pad'); labels(); stickOn(); hintKey = ''; }
+// keys and buttons in use. In kiosk mode a player's own changes last until the next return to the start screen
+let guest = null; const keyMap = () => (guest && guest.k) || C.clean(S().keyMap, C.KEYS), padMap = () => (guest && guest.p) || C.clean(S().padMap, C.PAD);
+function labels() {
+  const k = keyMap(), p = padMap(), n = C.keyName, st = p.stick ? 'Right stick' : 'Left stick', K = $('keys').querySelectorAll('kbd'); (device === 'pad' ? [st, C.padShort(p.drop), C.padShort(p.dive), C.padShort(p.pause)] : [C.steerNames(k), n(k.drop), n(k.dive), n(k.pause)]).forEach((t, i) => { K[i].textContent = t; });
+  $('cKeys').textContent = `${C.steerNames(k)} steer, ${n(k.drop)} drops, ${n(k.dive)} dives, ${n(k.pause)} pauses`; $('cPad').textContent = `${st} steers, ${C.padName(p.drop)} drops, ${C.padName(p.dive)} dives (squeeze harder to go faster), ${C.padName(p.pause)} pauses`; hintKey = '';
+}
 const stickOn = () => { const on = S().steering === 'stick' && device === 'touch'; $('stick').classList.toggle('hidden', !on); document.body.classList.toggle('stick', on); };
 function apply() {
   const s = S(); A.set({ music: s.music / 100, sfx: s.sfx / 100, master: s.master / 100 }); document.body.classList.toggle('calm', s.reduceMotion); document.body.classList.toggle('kiosk', s.kiosk); stickOn();
@@ -37,7 +44,7 @@ let intro = 1; const INTRO = 1.9; // seconds the camera takes to sweep in behind
 function banner(t, sub = '') { const b = $('banner'); b.classList.add('hidden'); b.children[0].textContent = t; b.children[1].textContent = sub; void b.offsetWidth; b.classList.remove('hidden'); clearTimeout(banner.t); banner.t = setTimeout(() => b.classList.add('hidden'), 2250); }
 function pop(t, sub = '', plain) { const e = document.createElement('b'); e.className = plain ? 'plain' : ''; e.innerHTML = `${esc(t)}${sub ? `<small>${esc(sub)}</small>` : ''}`; $('pop').replaceChildren(e); setTimeout(() => e.remove(), 1100); }
 function countUp(el, n, fmt) { const t0 = now(), go = () => { const u = S().reduceMotion ? 1 : clamp((now() - t0) / 900, 0, 1); el.textContent = fmt(Math.round(n * (1 - (1 - u) ** 3))); if (u < 1 && mode === 'over') requestAnimationFrame(go); else el.textContent = fmt(n); }; go(); }
-function goTitle() { Object.keys(timers).forEach(stop); mode = 'title'; flight = null; A.stopMusic(); A.rain(0); view.setBird(store.db.courier); newDemo(); apply(); show('title'); }
+function goTitle() { guest = null; wait = null; Object.keys(timers).forEach(stop); mode = 'title'; flight = null; A.stopMusic(); A.rain(0); view.setBird(store.db.courier); newDemo(); apply(); show('title'); }
 function start(again) {
   Object.keys(timers).forEach(stop); A.unlock(); if (S().lockFull) fullscreen(); if (S().kiosk) stayAwake();
   isPractice = !again && preview < 0 && S().practice && (S().kiosk || !store.db.practised); const gold = goldNext; goldNext = false; view.setBird(gold ? 'gold' : store.db.courier);
@@ -46,9 +53,23 @@ function start(again) {
 function pause() { if (mode !== 'play' || flight.dead) return; mode = 'paused'; A.stopMusic(); A.rain(0); openSettings('play'); }
 function resume() { mode = 'play'; resetInput(); show(null); A.startMusic(now()); }
 function openSettings(from) { settingsFrom = from; const p = from === 'play'; if (!p) mode = 'page'; $('setTitle').textContent = p ? 'Paused' : 'Settings'; $('resume').classList.toggle('hidden', !p); $('pauseRow').classList.toggle('hidden', !p); $('setBack').classList.toggle('hidden', p); fillForms(); show('settings'); }
+let keysFrom = 'settings', wait = null; // wait: the action whose new key or button we are listening for
+function openKeys(from) { keysFrom = from; wait = null; keyTable(); $('kNote').textContent = S().kiosk && from !== 'staff' ? 'Your changes last until the game goes back to the start.' : 'Choose one, then press the key or button you want.'; show('keys'); }
+function keyTable(focus) {
+  const k = keyMap(), p = padMap(); $('kStick').value = p.stick; $('kTable').innerHTML = '<b>Action</b><b>Keyboard</b><b>Controller</b>' + C.ACTIONS.map(([a, t]) => `<span>${t}</span>` + ['k', 'p'].map((w) => (w === 'p' && !(a in C.PAD) ? '<i>Stick</i>' : `<button type="button" data-a="${a}" data-w="${w}" class="${wait && wait.a === a && wait.w === w ? 'wait' : ''}" aria-label="${t}, ${w === 'k' ? 'keyboard' : 'controller'}">${wait && wait.a === a && wait.w === w ? (w === 'k' ? 'Press a key' : 'Press a button') : esc(w === 'k' ? C.keyName(k[a]) : C.padName(p[a]))}</button>`)).join('')).join('');
+  if (focus) { const e = $('kTable').querySelector(`[data-a="${focus.a}"][data-w="${focus.w}"]`); if (e) e.focus({ preventScroll: true }); }
+}
+function saveMaps(k, p) { if (S().kiosk && keysFrom !== 'staff') guest = { k, p }; else { guest = null; store.db.settings.keyMap = k; store.db.settings.padMap = p; store.save(); } labels(); }
+function listen(a, w) { wait = { a, w, clear: false, until: now() + 8000 }; if (w === 'p' && !findPad()) { wait = null; keyTable({ a, w }); $('kNote').textContent = 'No controller yet. Plug it in or pair it, then press any button on it.'; return; } keyTable({ a, w }); $('kNote').textContent = 'Press Esc to keep it as it was.'; }
+function got(v) { const { a, w } = wait; wait = null; if (v !== null) { const k = keyMap(), p = padMap(); if (w === 'k') saveMaps(C.assign(k, a, v), p); else saveMaps(k, C.assign(p, a, v)); A.click(); $('kNote').textContent = 'Saved. If another action used it, the two have swapped.'; } else $('kNote').textContent = 'Nothing changed.'; keyTable({ a, w }); }
+$('kTable').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { A.unlock(); listen(b.dataset.a, b.dataset.w); } }); $('kStick').addEventListener('change', (e) => saveMaps(keyMap(), { ...padMap(), stick: +e.target.value }));
+$('kReset').addEventListener('click', () => { saveMaps({ ...C.KEYS }, { ...C.PAD }); keyTable(); $('kNote').textContent = 'Back to the original keys and buttons.'; }); $('kDone').addEventListener('click', closeKeys); $('changeKeys').addEventListener('click', () => openKeys('settings')); $('staffKeys').addEventListener('click', () => openKeys('staff'));
+function closeKeys() { wait = null; if (keysFrom === 'staff') staff(); else openSettings(settingsFrom); }
+const keysOpen = () => !$('s-keys').classList.contains('hidden');
+function findPad() { try { return [...navigator.getGamepads()].find((g) => g && g.connected && g.buttons.length > 3) || null; } catch (e) { return null; } }
 function padState() { let g = null; try { g = [...navigator.getGamepads()].find((p) => p && p.connected); } catch (e) { /* blocked */ } $('padState').textContent = g ? 'Controller connected' : 'No controller yet. Plug it in or pair it, then press any button on it.'; $('padState').classList.toggle('on', !!g); }
-addEventListener('gamepadconnected', () => { padState(); if (mode === 'play') toast('Controller connected', 'Left stick to steer, A to drop'); }); addEventListener('gamepaddisconnected', () => { padState(); if (mode === 'play') { pause(); } });
-function fillForms() { padState(); document.querySelectorAll('[data-set]').forEach((e) => { const v = S()[e.dataset.set]; if (e.type === 'checkbox') e.checked = !!v; else e.value = v; }); }
+addEventListener('gamepadconnected', () => { padState(); if (mode === 'play') toast('Controller connected', `${padMap().stick ? 'Right' : 'Left'} stick to steer, ${C.padShort(padMap().drop)} to drop`); }); addEventListener('gamepaddisconnected', () => { padState(); if (mode === 'play') { pause(); } });
+function fillForms() { padState(); labels(); document.querySelectorAll('[data-set]').forEach((e) => { const v = S()[e.dataset.set]; if (e.type === 'checkbox') e.checked = !!v; else e.value = v; }); }
 document.querySelectorAll('[data-set]').forEach((e) => e.addEventListener(e.type === 'range' || e.type === 'text' ? 'input' : 'change', () => { let v = e.type === 'checkbox' ? e.checked : e.type === 'range' || 'num' in e.dataset ? +e.value : e.value; if (e.dataset.set === 'pin' && !/^\d{4,8}$/.test(v)) return; store.set(e.dataset.set, v); apply(); if (e.dataset.set === 'lockFull' && v) fullscreen(); }));
 
 const ENDS = { kite: 'Tangled in a kite string', mast: 'Bumped a boat mast', log: 'Hit a drift log', rock: 'Flew into the rocks', lights: 'Caught in the lights', bridge: 'Hit the footbridge', water: 'The river got you', street: 'Landed in the street', time: 'Time is up' };
@@ -108,20 +129,25 @@ $('s-title').addEventListener('pointerdown', (e) => { if (S().kiosk && mode === 
 const keys = new Set(), inp = { ix: 0, iy: 0, tx: null, ty: null, dive: false }, fingers = new Map(); let drag = null, stick = null;
 function resetInput() { keys.clear(); fingers.clear(); drag = stick = null; padWas = padWas || {}; $('stick').firstElementChild.style.transform = ''; }
 const drop = () => { if (mode === 'play' && flight.drop()) { A.unlock(); } };
-const DIRS = { ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd' };
+const HELD = ['up', 'down', 'left', 'right', 'dive'];
+addEventListener('keydown', (e) => { // choosing a new key: catch it before anything else does
+  if (!wait) return; e.preventDefault(); e.stopImmediatePropagation(); if (e.repeat) return; const c = C.codeOf(e); if (c === 'Escape') return got(null); if (wait.w === 'k') { if (C.keyAllowed(c)) got(c); else $('kNote').textContent = 'That key is reserved. Try another one.'; }
+}, true);
 addEventListener('keydown', (e) => {
   if (e.ctrlKey && e.shiftKey && e.code === 'KeyO') { e.preventDefault(); return openPin(); }
   if (e.ctrlKey || e.metaKey || e.altKey) return; if (e.target.matches && e.target.matches('input[type=text], select, input[type=range]')) return; egg(e.key);
   if (mode !== 'name' || e.key.startsWith('Arrow')) useDevice('keys');
-  if (mode === 'play') { const d = DIRS[e.code]; if (d) { keys.add(d); e.preventDefault(); } else if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) drop(); } else if (e.key === 'Shift') keys.add('dive'); else if (e.code === 'KeyP' || e.code === 'Escape') pause(); else if (e.code === 'KeyM') toast(A.toggleMute() ? 'Sound off' : 'Sound on'); return; }
+  if (mode === 'play') { const c = C.codeOf(e), a = C.keyAction(keyMap(), c); if (a) e.preventDefault(); if (HELD.includes(a)) keys.add(c); else if (a === 'drop') { if (!e.repeat) drop(); } else if (a === 'pause' || c === 'Escape') { if (!e.repeat) pause(); } else if (e.code === 'KeyM') toast(A.toggleMute() ? 'Sound off' : 'Sound on'); return; }
   if (mode === 'name') { if (e.key === 'Backspace') { e.preventDefault(); type('del'); } else if (e.key === 'Enter') { e.preventDefault(); if (document.activeElement.dataset.k && nm === '') document.activeElement.click(); else saveName(); } else if (/^[a-z0-9 ]$/i.test(e.key)) { e.preventDefault(); type(e.key.toUpperCase()); } else if (e.key.startsWith('Arrow')) { e.preventDefault(); move(e.key.slice(5).toLowerCase()); } return; }
   if (mode === 'pin' && /^\d$/.test(e.key)) return pinKey(e.key);
-  if (mode === 'paused' && (e.code === 'KeyP' || e.code === 'Escape')) return resume();
+  if (keysOpen() && e.code === 'Escape') return closeKeys();
+  if (mode === 'paused' && !keysOpen() && !e.repeat && (C.keyAction(keyMap(), C.codeOf(e)) === 'pause' || e.code === 'Escape')) { e.preventDefault(); return resume(); }
   if (e.code === 'Escape' && mode !== 'title' && mode !== 'loading') return goTitle();
   if (mode === 'title' && S().kiosk && e.key !== 'Tab' && e.key !== 'Shift') { e.preventDefault(); return start(); }
   if (e.key.startsWith('Arrow')) { e.preventDefault(); move(e.key.slice(5).toLowerCase()); }
 });
-addEventListener('keyup', (e) => { const d = DIRS[e.code]; if (d) keys.delete(d); if (e.key === 'Shift') keys.delete('dive'); });
+addEventListener('keyup', (e) => { keys.delete(C.codeOf(e)); });
+const holding = (a) => { for (const c of keys) if (C.keyAction(keyMap(), c) === a) return true; return false; };
 addEventListener('blur', () => { keys.clear(); if (mode === 'play') pause(); }); document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play') pause(); else if (!document.hidden && S().kiosk) stayAwake(); });
 
 const T = $('touch'); const scale = () => 15 / Math.min(innerWidth, 620); // metres for each pixel dragged
@@ -140,14 +166,18 @@ document.addEventListener('contextmenu', (e) => e.preventDefault());
 let padWas = {}, padMoveT = 0;
 function pads() {
   let p = null; try { p = [...(navigator.getGamepads ? navigator.getGamepads() : [])].find((g) => g && g.connected && g.buttons.length > 3); } catch (e) { /* blocked */ } if (!p) return null;
-  const b = (i) => !!(p.buttons[i] && (p.buttons[i].pressed || p.buttons[i].value > 0.4)), dz = (v) => (Math.abs(v || 0) < 0.18 ? 0 : v), x = dz(p.axes[0]) || (b(15) - b(14)), y = dz(p.axes[1]) || (b(13) - b(12)), is = { a: b(0), b: b(1), dive: [6, 7].reduce((m, i) => { const q = p.buttons[i]; if (!q) return m; const v = q.value > 0 ? q.value : q.pressed ? 1 : 0; return Math.max(m, v > 0.08 ? 0.35 + 0.65 * Math.min(1, v / 0.95) : 0); }, 0), start: b(9), any: p.buttons.some((q) => q.pressed) }, hit = (k) => is[k] && !padWas[k], out = { x, y: -y, dive: is.dive, p };
+  const b = (i) => !!(p.buttons[i] && (p.buttons[i].pressed || p.buttons[i].value > 0.4)), dz = (v) => (Math.abs(v || 0) < 0.18 ? 0 : v), map = padMap(), fly = mode === 'play', ax = fly && map.stick ? 2 : 0, used = (i) => fly && [map.drop, map.dive, map.pause].includes(i), dp = (i) => b(i) && !used(i), x = dz(p.axes[ax]) || (dp(15) - dp(14)), y = dz(p.axes[ax + 1]) || (dp(13) - dp(12)), any_ = (a) => C.padButtons(map, a).some(b), is = { a: b(0), b: b(1), drop: any_('drop'), pause: any_('pause'), dive: C.padButtons(map, 'dive').reduce((m, i) => { const q = p.buttons[i]; if (!q) return m; const v = q.value > 0 ? q.value : q.pressed ? 1 : 0; return Math.max(m, v > 0.08 ? 0.35 + 0.65 * Math.min(1, v / 0.95) : 0); }, 0), start: b(9), any: p.buttons.some((q) => q.pressed) }, hit = (k) => is[k] && !padWas[k], out = { x, y: -y, dive: is.dive, p };
   if (is.any || x || y) useDevice('pad');
-  if (mode === 'play') { if (hit('a')) drop(); if (hit('start')) pause(); }
+  if (wait) { // choosing a new button: wait until everything is let go, then take the next press
+    if (wait.w === 'p') { const i = p.buttons.findIndex((q) => q.pressed || q.value > 0.5); if (i < 0) wait.clear = true; else if (wait.clear) got(i); }
+    padWas = is; return out;
+  }
+  if (mode === 'play') { if (hit('drop')) drop(); if (hit('pause')) pause(); }
   else if (mode === 'title' && S().kiosk) { if (hit('any')) start(); }
   else if (mode !== 'loading') {
     const t = now(); if (Math.hypot(x, y) > 0.5) { if (t > padMoveT) { padMoveT = t + (padMoveT ? 170 : 330); move(Math.abs(x) > Math.abs(y) ? (x > 0 ? 'right' : 'left') : y > 0 ? 'down' : 'up'); } } else padMoveT = 0;
     if (hit('a')) { A.unlock(); const e = document.activeElement; if (e && e !== document.body) { if (e.type === 'range') return; e.click(); } }
-    if (hit('b')) { if (mode === 'name') type('del'); else if (mode === 'paused') resume(); else if (mode !== 'title') goTitle(); } if (hit('start')) { if (mode === 'name') saveName(); else if (mode === 'paused') resume(); else if (mode === 'title') start(); else if (mode === 'over') start(true); }
+    if (hit('b')) { if (keysOpen()) closeKeys(); else if (mode === 'name') type('del'); else if (mode === 'paused') resume(); else if (mode !== 'title') goTitle(); } if (hit('start') && !keysOpen()) { if (mode === 'name') saveName(); else if (mode === 'paused') resume(); else if (mode === 'title') start(); else if (mode === 'over') start(true); }
   }
   padWas = is; return out;
 }
@@ -168,7 +198,7 @@ function drawHud() {
   const pc = (v) => (clamp(v / CEIL, 0, 1) * 100).toFixed(1) + '%', fl = f.floor(); css('tWater', 'height', pc(f.water)); css('tBand', 'bottom', pc(fl)); css('tBird', 'bottom', `calc(${pc(f.y - 0.3)})`); cls('tape', 'storm', f.water > 2.5);
   const P = Object.entries(f.power).map(([k, v]) => [k, Math.ceil(v) + ' s']); if (f.helmet) P.push(['helmet', 'On']); if (f.double) P.push(['double', 'Next ×2']); const h = P.map(([k, v]) => `<div><img src="img/${k === 'double' ? 'parcel' : k}.webp" alt="${POWER[k].name}">${v}</div>`).join(''); if (hud.p !== h) { hud.p = h; $('powers').innerHTML = h; }
   const w = f.water > 3.2 && !f.power.payung; cls('warn', 'hidden', !(w && f.time % 9 < 3.2));
-  const hk = !isPractice || f.s > 300 ? '' : f.delivered < 1 && t && t.d - f.s < 45 ? 'drop' : !f.steps.steer || f.s < 45 ? 'steer' : f.delivered < 1 ? 'drop' : 'go'; if (hintKey !== hk + device) { hintKey = hk + device; $('hint').classList.toggle('hidden', !hk); const H = { steer: ['Practice: steer', { touch: S().steering === 'stick' ? 'Use the round stick to go up, down and sideways.' : 'Drag anywhere to go up, down and sideways.', keys: 'Use WASD or the arrow keys to go up, down and sideways.', pad: 'Use the left stick to go up, down and sideways.' }[device]], drop: ['Drop on the ring', { touch: 'Line up the white circle with the glowing ring, then tap Drop.', keys: 'Line up the white circle with the glowing ring, then press Space.', pad: 'Line up the white circle with the glowing ring, then press A.' }[device]], go: ['You are off!', 'Each delivery pushes the river down. Flying low doubles your tips.'] }[hk]; if (H) { $('hintT').textContent = H[0]; $('hintP').textContent = H[1]; } }
+  const hk = !isPractice || f.s > 300 ? '' : f.delivered < 1 && t && t.d - f.s < 45 ? 'drop' : !f.steps.steer || f.s < 45 ? 'steer' : f.delivered < 1 ? 'drop' : 'go'; if (hintKey !== hk + device) { hintKey = hk + device; $('hint').classList.toggle('hidden', !hk); const H = { steer: ['Practice: steer', { touch: S().steering === 'stick' ? 'Use the round stick to go up, down and sideways.' : 'Drag anywhere to go up, down and sideways.', keys: `Use ${C.steerNames(keyMap()).replace('Arrows', 'the arrow keys').replace('or arrows', 'or the arrow keys')} to go up, down and sideways.`, pad: `Use the ${padMap().stick ? 'right' : 'left'} stick to go up, down and sideways.` }[device]], drop: ['Drop on the ring', { touch: 'Line up the white circle with the glowing ring, then tap Drop.', keys: 'Line up the white circle with the glowing ring, then press ' + C.keyName(keyMap().drop) + '.', pad: 'Line up the white circle with the glowing ring, then press ' + C.padShort(padMap().drop) + '.' }[device]], go: ['You are off!', 'Each delivery pushes the river down. Flying low doubles your tips.'] }[hk]; if (H) { $('hintT').textContent = H[0]; $('hintP').textContent = H[1]; } }
 }
 function events() {
   for (const e of flight.events) {
@@ -195,9 +225,9 @@ function card() {
 // ------------------------------------------------------------ loop
 let prev = now();
 export function step(dt) {
-  const pad = pads(), s = S();
+  if (wait && now() > wait.until) got(null); const pad = pads(), s = S();
   if (mode === 'play' && flight) {
-    const inv = s.invert ? -1 : 1; let ix = keys.has('r') - keys.has('l') + stickV[0], iy = keys.has('u') - keys.has('d') + stickV[1]; if (pad) { ix += pad.x; iy += pad.y; } if (ix || iy) inp.tx = inp.ty = null; inp.ix = clamp(ix, -1, 1); inp.iy = clamp(iy, -1, 1) * inv; inp.dive = keys.has('dive') || fingers.size > 1 ? 1 : pad ? pad.dive : 0; if (!drag) inp.tx = inp.ty = null;
+    const inv = s.invert ? -1 : 1; let ix = holding('right') - holding('left') + stickV[0], iy = holding('up') - holding('down') + stickV[1]; if (pad) { ix += pad.x; iy += pad.y; } if (ix || iy) inp.tx = inp.ty = null; inp.ix = clamp(ix, -1, 1); inp.iy = clamp(iy, -1, 1) * inv; inp.dive = holding('dive') || fingers.size > 1 ? 1 : pad ? pad.dive : 0; if (!drag) inp.tx = inp.ty = null;
     if (intro < 1) { intro = Math.min(1, intro + dt / INTRO); if (intro > 0.62) $('hud').classList.remove('intro'); } flight.update(dt, inp); events(); drawHud(); if (flight.dead && flight.deadT > 1.5) finish();
   } else if (!flight && demo) { demo.inv = 9; demo.water = 0; demo.update(dt * 0.8, { tx: Math.sin(demo.time * 0.5) * 1.8 - 1, ty: 3.5 + Math.sin(demo.time * 0.8) * 0.7 }); demo.events.length = 0; if (demo.s > 690) newDemo(); }
   const f = flight || demo; if (!f) return; const menu = f === demo;

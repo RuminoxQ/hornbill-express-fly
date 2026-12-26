@@ -127,3 +127,6 @@ input[type=range] { width: 150px; accent-color: var(--ink); height: 32px; } inpu
 @media (prefers-reduced-motion: reduce) { #s-title > div, .end .sheet, .end > h1, #lives.hurt { animation: none; } }
 
 .val { display: flex; align-items: center; gap: 10px; } .val output { min-width: 48px; text-align: right; font-weight: 800; font-variant-numeric: tabular-nums; }
+
+#kTable { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr) minmax(0, 1fr); gap: 7px 10px; align-items: center; } #kTable b { font-weight: 800; font-size: 14px; color: var(--mute); } #kTable span { font-weight: 700; } #kTable button { height: 44px; padding: 0 8px; border: 2px solid var(--ink); border-radius: 11px; background: #fff; font-weight: 800; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } #kTable button.wait { background: var(--yel); } #kTable i { font-style: normal; color: var(--mute); font-weight: 700; font-size: 15px; padding-left: 10px; }
+#changeKeys { width: 100%; } #s-keys .sheet { gap: 10px; }

@@ -6,6 +6,8 @@ Fly kuih across Kuching before the river rises. A browser game made for event bo
 
 Steer with a finger, WASD or the arrow keys, or a controller's left stick. Drop kuih on the glowing rings. Each delivery pushes the river down, and flying low doubles your tips.
 
+Keys and controller buttons can be changed under Settings, Change keys and buttons.
+
 ## Run it locally
 
     python tools/serve.py

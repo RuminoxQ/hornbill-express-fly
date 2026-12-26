@@ -2,7 +2,7 @@
 // Scores, passports and settings for the flying game. Kept on this device only.
 const KEY = 'hornbill-fly:v1', DAY = 86400000, KEEP = 7 * DAY;
 export const DEFAULTS = {
-  music: 70, sfx: 90, master: 80, steering: 'drag', mouse: 'keys', invert: false, diveSpeed: 100, aimHelp: true, reduceMotion: false, colorBlind: false,
+  music: 70, sfx: 90, master: 80, steering: 'drag', mouse: 'keys', keyMap: null, padMap: null, invert: false, diveSpeed: 100, aimHelp: true, reduceMotion: false, colorBlind: false,
   pin: '1234', timeLimit: 0, difficulty: 'normal', practice: true, dayNight: true, blockRude: true, dailyReset: true, tvTop: 5,
   kiosk: false, lockFull: false, attractAfter: 30, vibrate: true, showEvent: false, eventName: '', showPrize: false, prizeText: '',
 };
