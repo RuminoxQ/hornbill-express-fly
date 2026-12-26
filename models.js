@@ -41,8 +41,10 @@ function tube(pts, r, seg, sides, taper) { // tube with a radius that changes al
 }
 
 // bake all parts of a group into one mesh per kind
-export function bake(src, { cast = true, receive = true } = {}) {
-  src.updateMatrixWorld(true); const by = [[], [], [], []]; src.traverse((o) => { if (o.isMesh) by[o.userData.m.kind].push(o); });
+// far = true leaves out parts too thin or small to see from 80 m away
+const fine = (o) => { const g = o.geometry; if (!g.boundingBox) g.computeBoundingBox(); const e = o.matrixWorld.elements, b = g.boundingBox, d = [0, 1, 2].map((i) => (b.max.getComponent(i) - b.min.getComponent(i)) * Math.hypot(e[i * 4], e[i * 4 + 1], e[i * 4 + 2])).sort((x, y) => x - y); return g === tuft || d[1] < 0.3 || d[2] < 0.75; };
+export function bake(src, { cast = true, receive = true, far = false } = {}) {
+  src.updateMatrixWorld(true); const by = [[], [], [], []]; src.traverse((o) => { if (o.isMesh && !(far && o.userData.m.kind === 0 && fine(o))) by[o.userData.m.kind].push(o); });
   const out = G(), v = V(), nm = new THREE.Matrix3();
   by.forEach((list, k) => {
     if (!list.length) return; let nv = 0, ni = 0; for (const o of list) { nv += o.geometry.attributes.position.count; ni += o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count; }
@@ -65,7 +67,7 @@ export function bake(src, { cast = true, receive = true } = {}) {
 export const copy = (b) => { const g = G(); for (const m of b.children) { const c = new THREE.Mesh(m.geometry, m.material); c.castShadow = m.castShadow; c.receiveShadow = m.receiveShadow; g.add(c); } return g; };
 
 // ---------------------------------------------------------------- hornbill
-const feather = new THREE.SphereGeometry(1, 10, 6);
+const feather = new THREE.SphereGeometry(1, 10, 6), petalGeo = new THREE.SphereGeometry(1, 7, 4);
 // a wing in two parts, so it bends at the wrist: rows of long feathers with shorter ones laid on top
 function buildWing(k, k2, sheen) {
   const inner = G(), outer = G(), put = (g, c, x, y, z, w, l, a, t = 0.028) => add(g, feather, c, x + Math.cos(a) * l * 0.5, y, z + Math.sin(a) * l * 0.5, { s: [l * 0.52, t, w], r: [0, -a, 0] });
@@ -107,9 +109,19 @@ function boat(p, x, y, z, ry = 0, col = '#1f8a8c') {
   add(g, sph, '#c98d3f', 0, 1.1, -1.5, { s: [0.45, 0.12, 0.45] }); add(g, sph, '#e8674a', 0, 0.8, -1.5, { s: [0.3, 0.4, 0.3] }); g.position.set(x, y, z); g.rotation.y = ry; p.add(g);
 }
 const COL3 = ['#ee4a2b', '#1f8a8c', '#ffc21a'];
-function kite(g, c) {
-  const w = new THREE.Shape(); w.moveTo(0, 0.9); w.quadraticCurveTo(1.9, 0.9, 2, 0.1); w.quadraticCurveTo(1, 0.25, 0.25, -0.2); w.lineTo(-0.25, -0.2); w.quadraticCurveTo(-1, 0.25, -2, 0.1); w.quadraticCurveTo(-1.9, 0.9, 0, 0.9); add(g, ext(w, 0.06, 0.03), c);
-  const m = new THREE.Shape(); m.absarc(0, -1.15, 0.95, PI * 0.95, PI * 2.05, false); m.quadraticCurveTo(0, -1.7, -0.93, -1); add(g, ext(m, 0.06, 0.03), '#ffc21a'); for (const a of [-1.1, 0, 1.1]) add(g, ball, '#fff6e4', a, 0.5, 0.1, { s: [0.17, 0.17, 0.06] }); add(g, cyl(0.04, 0.04, 3, 5), '#5a3b2c', 0, -0.5, 0.05); add(g, ball, '#1f8a8c', 0, -0.6, 0.1, { s: [0.25, 0.25, 0.07] });
+const WAU = [['#d8321f', '#ffc21a', '#fff3dc', '#7a1420'], ['#137f86', '#ffc21a', '#fff3dc', '#0b4550'], ['#e0588a', '#ffd34d', '#fff3dc', '#6e1f57']];
+function kite(g, n) {
+  const [main, gold, cream, dark] = WAU[n], z = (i) => i * 0.045, put = (f, c, k, bev = 0) => { const s = new THREE.Shape(); f(s, k); add(g, ext(s, 0.03, bev), c, 0, 0, z(put.i++)); }; put.i = 0;
+  const wing = (s, k) => { const w = 2.15 * k, y = 0.42, h = 0.62 * k; s.moveTo(0, y + h * 0.82); s.bezierCurveTo(w * 0.35, y + h * 1.12, w * 0.8, y + h * 0.75, w, y + 0.34 * k); s.bezierCurveTo(w * 0.86, y - h * 0.15, w * 0.5, y - h * 0.62, 0, y - h * 0.72); s.bezierCurveTo(-w * 0.5, y - h * 0.62, -w * 0.86, y - h * 0.15, -w, y + 0.34 * k); s.bezierCurveTo(-w * 0.8, y + h * 0.75, -w * 0.35, y + h * 1.12, 0, y + h * 0.82); };
+  const moon = (s, k) => { const r = 0.98 * k, cy = -1.02; s.absarc(0, cy, r, PI * 0.9, PI * 2.1, false); s.quadraticCurveTo(r * 0.55, cy - r * 0.32, 0, cy - r * 0.34); s.quadraticCurveTo(-r * 0.55, cy - r * 0.32, -r * 0.95, cy + r * 0.31); };
+  put(moon, dark, 1.06, 0.02); put(moon, gold, 0.98); put(moon, main, 0.86); put.i = 0; put(wing, dark, 1.04, 0.02); put(wing, gold, 0.98); put(wing, main, 0.9); put(wing, dark, 0.62); put(wing, main, 0.56);
+  const petal = (x, y, a, l, w, c, h) => add(g, petalGeo, c, x + Math.cos(a) * l * 0.55, y + Math.sin(a) * l * 0.55, h, { s: [l * 0.5, w, 0.025], r: [0, 0, a] });
+  const flower = (x, y, q, c, m, h = z(6.4)) => { for (let i = 0; i < 8; i++) petal(x, y, (i / 8) * PI * 2, q, q * 0.2, i % 2 ? c : cream, h); add(g, ball, m, x, y, h + 0.02, { s: [q * 0.24, q * 0.24, 0.05] }); };
+  flower(0, 0.42, 0.4, gold, '#ee4a2b'); for (const s of [-1, 1]) { flower(s * 0.82, 0.5, 0.27, gold, dark); for (let i = 0; i < 4; i++) { const x = s * (1.18 + i * 0.19), y = 0.56 + i * 0.045; petal(x, y, s > 0 ? 0.9 : PI - 0.9, 0.26 - i * 0.035, 0.05, cream, z(5.2)); petal(x, y, s > 0 ? -0.6 : PI + 0.6, 0.26 - i * 0.035, 0.05, gold, z(5.2)); } }
+  flower(0, -1.62, 0.26, gold, dark, z(4.2)); for (const s of [-1, 1]) for (let i = 1; i < 5; i++) { const a = -PI / 2 + s * i * 0.36; petal(Math.cos(a) * 0.55, -1.02 + Math.sin(a) * 0.55, a, 0.32, 0.06, i % 2 ? cream : gold, z(3.6)); }
+  add(g, cyl(0.045, 0.045, 3.1, 6), '#8a5a32', 0, -0.35, 0.02); add(g, tube([V(-0.8, 1.02, 0.02), V(-0.4, 1.3, 0.02), V(0, 1.38, 0.02), V(0.4, 1.3, 0.02), V(0.8, 1.02, 0.02)], 0.035, 12, 5), '#c98d4a'); add(g, box(1.56, 0.03, 0.03, 0), cream, 0, 1.03, 0.02);
+  add(g, ball, gold, 0, -0.24, 0.12, { s: [0.17, 0.2, 0.1] }); const tassel = (x, y, l, c) => { add(g, ball, gold, x, y, 0.04, { s: [0.075, 0.075, 0.075] }); for (let i = -1; i <= 1; i++) add(g, new THREE.ConeGeometry(0.055, l, 5), i ? c : cream, x + i * 0.065, y - l * 0.52, 0.04, { r: [0, 0, i * 0.12] }); };
+  for (const s of [-1, 1]) { tassel(s * 2.16, 0.74, 0.62, main); tassel(s * 0.98, -0.72, 0.46, main); } tassel(0, -2.06, 0.62, main);
 }
 function lights(g, w, sag, yb) {
   const c = new THREE.CatmullRomCurve3(Array.from({ length: 9 }, (_, i) => { const x = -w + (i * w) / 4; return V(x, -sag * (1 - (x / w) ** 2), 0); })); add(g, new THREE.TubeGeometry(c, 24, 0.07, 5), '#2a2430');
@@ -125,7 +137,21 @@ const POWERS = {
   double(g) { const a = G(), b = G(); parcel(a); parcel(b); a.position.set(-0.35, -0.35, 0); b.position.set(0.35, 0.45, 0.1); b.rotation.y = 0.5; g.add(a, b); },
 };
 const leafy = (() => { const g = new THREE.IcosahedronGeometry(1, 2), q = g.attributes.position, n = g.attributes.normal, v = V(); for (let i = 0; i < q.count; i++) { v.fromBufferAttribute(q, i); const k = 1 + 0.1 * Math.sin(v.x * 9) * Math.cos(v.y * 8 + v.z * 7); q.setXYZ(i, v.x * k, v.y * k, v.z * k); v.addScalar(0).normalize(); n.setXYZ(i, v.x + Math.sin(v.y * 11) * 0.25, v.y, v.z + Math.cos(v.x * 11) * 0.25); } return g; })();
+// leaves: small folded blades set over a ball, shaded as one soft crown
+function blades(n, len, wid, minY, seed) {
+  const r = rng(seed), pos = [], nor = [], idx = [], d = V(), t = V(), b = V(), c = V(); let m = 0;
+  for (let i = 0; i < n; i++) { const y = 1 - ((i + 0.5) / n) * (1 - minY), q = Math.sqrt(1 - y * y), a = i * 2.39996; d.set(Math.cos(a) * q, y, Math.sin(a) * q); t.set(r() - 0.5, r() * 0.3 - 0.75, r() - 0.5).cross(d).normalize(); b.crossVectors(d, t).normalize(); const turn = r() * 6.28, u = t.clone().multiplyScalar(Math.cos(turn)).addScaledVector(b, Math.sin(turn)), v = V().crossVectors(d, u), L = len * (0.75 + r() * 0.5), W = wid * (0.8 + r() * 0.4);
+    for (const [k, w, o] of [[-0.5, 0, 0.84], [0, W, 0.95], [0.62, 0, 1.16], [0, -W, 0.95], [0.05, 0, 1.03]]) { c.copy(d).multiplyScalar(o).addScaledVector(u, k * L).addScaledVector(v, w); pos.push(c.x, c.y, c.z); c.copy(d).multiplyScalar(0.8).addScaledVector(v, w * 0.9).addScaledVector(u, k * 0.35).normalize(); nor.push(c.x, c.y, c.z); } idx.push(m, m + 4, m + 1, m + 1, m + 4, m + 2, m + 2, m + 4, m + 3, m + 3, m + 4, m); m += 5; }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setIndex(idx); return g;
+}
+const tuft = blades(64, 0.62, 0.17, -0.85, 3), tuftTop = blades(26, 0.5, 0.14, 0.25, 8);
+function leafStrip(pts, normals, tris) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3)); g.setIndex(tris); return g; }
+// a coconut frond: an arching rib with hanging leaflets, one unit long
+const frond = (() => { const P = [], N = [], T = [], rib = (t) => [t, 0.34 * t - 0.62 * t * t]; let m = 0; const n = 13; for (let i = 0; i < n; i++) { const t = 0.1 + (i / n) * 0.88, [x, y] = rib(t), [x2, y2] = rib(Math.min(1, t + 0.085)), L = 0.36 * Math.sin(Math.min(1, t * 0.95 + 0.12) * 3.05) + 0.05; for (const s of [-1, 1]) { P.push(x, y, 0, x2, y2, 0, x + L * 0.62, y - L * 0.42, s * L); N.push(-0.1, 0.95, s * 0.2, 0, 0.95, s * 0.2, 0.2, 0.6, s * 0.75); T.push(m, m + 1, m + 2); m += 3; } } for (let i = 0; i < 6; i++) { const [x, y] = rib(i / 6), [x2, y2] = rib((i + 1) / 6), w = 0.016 * (1.2 - i / 6); P.push(x, y + 0.012, -w, x, y + 0.012, w, x2, y2 + 0.012, w, x2, y2 + 0.012, -w); for (let k = 0; k < 4; k++) N.push(0, 1, 0); T.push(m, m + 1, m + 2, m, m + 2, m + 3); m += 4; } return leafStrip(P, N, T); })();
+// a banana leaf: broad, folded along the middle
+const broad = (() => { const P = [], N = [], T = [], n = 7; for (let i = 0; i <= n; i++) { const t = i / n, y = 0.3 * t - 0.75 * t * t, w = 0.2 * Math.sin(Math.min(1, t * 0.98 + 0.03) * 3.1) ** 0.6; P.push(t, y + w * 0.35, -w, t, y, 0, t, y + w * 0.35, w); N.push(0, 0.85, 0.5, 0, 1, 0, 0, 0.85, -0.5); if (i < n) { const a = i * 3; T.push(a, a + 3, a + 1, a + 1, a + 3, a + 4, a + 1, a + 4, a + 2, a + 2, a + 4, a + 5); } } return leafStrip(P, N, T); })();
 const crag = (() => { const g = new THREE.IcosahedronGeometry(1, 2), q = g.attributes.position; for (let i = 0; i < q.count; i++) { const x = q.getX(i), y = q.getY(i), z = q.getZ(i), k = 1 + 0.13 * Math.sin(x * 5.3 + y * 3.1) + 0.11 * Math.cos(z * 6.1 - y * 4.7); q.setXYZ(i, x * k, Math.round(y * k * 5) / 5 * 0.4 + y * k * 0.6, z * k); } g.computeVertexNormals(); return g; })();
+const ico = new THREE.IcosahedronGeometry(1, 1);
 const cache = {}; const once = (k, f, o) => () => cache[k] || (cache[k] = (() => { const g = G(); f(g); return bake(g, o); })());
 export const BAKED = {
   parcel: once('parcel', parcel), coin: once('coin', (g) => { add(g, cyl(0.46, 0.46, 0.13, 18), '#ffc21a', 0, 0, 0, { r: [PI / 2, 0, 0] }); for (const s of [-1, 1]) add(g, new THREE.TorusGeometry(0.36, 0.055, 6, 18), lamp('#ffe27a'), 0, 0, s * 0.06); }, { receive: false }),
@@ -133,7 +159,7 @@ export const BAKED = {
   mast: (i) => once('mast' + i, (g) => { boat(g, 0, 0.1, 0, 0, COL3[i]); add(g, cyl(0.1, 0.14, 4.9, 8), '#fff6e4', 0, 2.5, -1); add(g, box(1.1, 0.6, 0.06, 0), '#ee4a2b', 0.6, 4.5, -1); add(g, ball, lamp('#ff6a4a'), 0, 5, -1, { s: [0.2, 0.2, 0.2] }); })(),
   log: once('log', (g) => { add(g, cyl(0.55, 0.62, 3.6, 12), '#7a5639', 0, 0.35, 0, { r: [0, 0, 1.53] }); for (const s of [-1, 1]) add(g, cyl(0.42, 0.42, 0.06, 12), '#c99a6b', s * 1.82, 0.35, 0, { r: [0, 0, 1.57] }); add(g, cyl(0.14, 0.18, 1, 7), '#7a5639', 0.5, 0.95, 0, { r: [0, 0, -0.4] }); add(g, ball, '#57b05f', 0.72, 1.45, 0, { s: [0.45, 0.24, 0.32] }); }),
   rock: once('rock', (g) => { for (const [x, y, z, a, h, r] of [[0, 0.36, 0, 0.8, 0.64, 0.3], [-0.45, 0.14, 0.25, 0.6, 0.4, 1.4], [0.5, 0.2, -0.1, 0.52, 0.44, 2.6], [0.15, 0.06, 0.55, 0.5, 0.24, 4]]) add(g, crag, x ? '#8d8078' : '#a1948a', x, y, z, { s: [a, h, a], r: [0, r, 0] }); for (const [x, y, z, q] of [[0.05, 0.9, 0, 0.36], [0.5, 0.58, -0.1, 0.3], [-0.45, 0.48, 0.25, 0.32]]) { add(g, leafy, '#5fa04e', x, y, z, { s: [q, 0.07, q] }); add(g, leafy, '#86c05c', x + 0.06, y + 0.05, z, { s: [q * 0.6, 0.05, q * 0.6] }); } }),
-  kite: (i) => once('kite' + i, (g) => kite(g, ['#ee4a2b', '#1f8a8c', '#ef93a6'][i]))(), smoke: once('smoke', smoke, { cast: false }),
+  kite: (i) => once('kite' + i, (g) => kite(g, i))(), smoke: once('smoke', smoke, { cast: false }),
   lights: (w, sag) => once('lights' + w, (g) => lights(g, w, sag, 10))(), power: (id) => once('p' + id, (g) => { POWERS[id](g); g.scale.setScalar(0.62); }, { receive: false })(),
 };
 
@@ -152,21 +178,57 @@ function shophouse(p, x, z, face, h) {
   add(g, box(w - 1, up * 0.72, 0.1, 0), '#3a2c30', 0, up * 0.36, F - 1.55); add(g, box(w - 1.1, up * 0.6, 0.02, 0), win('#f0a040'), 0, up * 0.36, F - 1.48); for (let i = 0; i < 4; i++) add(g, box(0.5, 0.36, 0.36, 0.05), pick(WEAR), -1.05 + i * 0.7, 0.2, F - 1.1);
   const aw = pick(COL3), n = 7; for (let i = 0; i < n; i++) { const q = -w / 2 + (w / n) * (i + 0.5); add(g, box(w / n, 0.07, 1.6, 0), i % 2 ? '#fff6e4' : aw, q, up - 0.92, F + 0.82, { r: [0.36, 0, 0] }); add(g, box(w / n, 0.24, 0.05, 0), i % 2 ? '#fff6e4' : aw, q, up - 1.3, F + 1.56); }
   if (rnd() < 0.55) for (const s of [-1, 1]) { add(g, sph8, '#e0341c', s * 1.35, up - 1.5, F + 0.5, { s: [0.24, 0.26, 0.24] }); add(g, sph8, win('#ff8a50'), s * 1.35, up - 1.5, F + 0.5, { s: [0.25, 0.27, 0.25] }); }
+  const style = rnd(); if (style < 0.36) { // curved gable in front of the roof
+    const q = new THREE.Shape(); q.moveTo(-w / 2, 0); q.lineTo(-w / 2, 0.5); q.quadraticCurveTo(-w * 0.3, 0.55, -w * 0.26, 0.95); q.quadraticCurveTo(-w * 0.16, 1.55, 0, 1.6); q.quadraticCurveTo(w * 0.16, 1.55, w * 0.26, 0.95); q.quadraticCurveTo(w * 0.3, 0.55, w / 2, 0.5); q.lineTo(w / 2, 0); q.closePath(); add(g, ext(q, 0.22, 0.05), trim, 0, h, F + 0.02); add(g, ext(q, 0.1), c, 0, h + 0.06, F + 0.26, { s: [0.84, 0.82, 1] }); add(g, cyl(0.3, 0.3, 0.08, 16), trim, 0, h + 0.85, F + 0.38, { r: [PI / 2, 0, 0] }); add(g, cyl(0.21, 0.21, 0.1, 16), '#c5341a', 0, h + 0.85, F + 0.39, { r: [PI / 2, 0, 0] }); for (const e of [-1, 1]) add(g, sph8, trim, e * (w / 2 - 0.12), h + 0.7, F + 0.15, { s: [0.15, 0.2, 0.15] });
+  } else if (style < 0.68) { // balcony with plants
+    add(g, box(w - 0.3, 0.12, 0.85, 0), trim, 0, up + 0.42, F + 0.42); add(g, box(w - 0.3, 0.08, 0.08, 0), sh, 0, up + 1.05, F + 0.8); for (let i = 0; i < 12; i++) add(g, box(0.05, 0.58, 0.05, 0), sh, -w / 2 + 0.24 + i * 0.307, up + 0.76, F + 0.8); for (const e of [-1.2, 0.1, 1.25]) { add(g, box(0.5, 0.2, 0.22, 0), '#c8673e', e, up + 0.6, F + 0.62); add(g, tuft, pick(['#58a04c', '#7dba52', '#e0649a']), e, up + 0.88, F + 0.66, { s: [0.32, 0.26, 0.24] }); }
+  } else for (let i = 0; i < 9; i++) add(g, box(0.2, 0.42, 0.14, 0), i % 2 ? trim : c, -w / 2 + 0.24 + i * 0.42, h + 0.2, F + 0.28); // low parapet
   const rf = new THREE.Shape(); rf.moveTo(-F - 0.3, 0); rf.lineTo(0, 1.7); rf.lineTo(F + 0.36, 0); rf.closePath(); const rg = ext(rf, w - 0.04); rg.rotateY(PI / 2); const rc = pick(['#b9472f', '#a53d2b', '#c65a3a', '#9c4a38']); add(g, rg, rc, -w / 2 + 0.02, h + 0.05, 0);
   const sl = Math.hypot(F + 0.36, 1.7), an = Math.atan2(1.7, F + 0.36); for (let i = 0; i < 8; i++) add(g, box(0.15, 0.1, sl, 0), i % 2 ? '#d0694a' : rc, -w / 2 + 0.26 + i * 0.478, h + 0.93, (F + 0.36) / 2, { r: [an, 0, 0] }); add(g, box(w, 0.2, 0.34, 0.05), trim, 0, h + 1.76, 0);
   g.position.set(x, 0.9, z); g.rotation.y = face; p.add(g);
 }
+const PAINT = [['#6fb9aa', '#5aa597'], ['#efbf58', '#dcaa45'], ['#e2795a', '#cc6649'], ['#93bfe0', '#7fabce'], ['#f1e6cf', '#dfd2b6'], ['#b98552', '#a57344']];
 function stilt(p, x, z, ry) {
-  const g = G(), c = pick(['#7cc3b4', '#f0c25e', '#e98463', '#9cc6e6', '#f4ead6']); for (const a of [-1.6, 1.6]) for (const b of [-1.5, 1.5]) add(g, cyl(0.13, 0.13, 2.4, 6), '#6b4a35', a, 1, b);
-  add(g, box(4.4, 0.25, 4.2, 0.08), '#8d6243', 0, 2.2, 0.2); add(g, box(3.8, 2, 3.2, 0.08), c, 0, 3.3, 0); const rf = new THREE.Shape(); rf.moveTo(-2.4, 0); rf.lineTo(0, 1.7); rf.lineTo(2.4, 0); rf.closePath(); const rg = ext(rf, 4.6); rg.rotateY(PI / 2); add(g, rg, pick(['#8f9fae', '#b9472f', '#4d7f86']), -2.3, 4.3, 0);
-  add(g, box(0.8, 1.4, 0.1, 0), '#5a3b2c', 0.9, 3, 1.62); add(g, box(1, 0.8, 0.1, 0), '#2f5d62', -0.8, 3.4, 1.62); add(g, box(1, 0.8, 0.02, 0), win('#ffd27a'), -0.8, 3.4, 1.7); g.position.set(x, 0, z); g.rotation.y = ry; p.add(g);
+  const g = G(), [c, c2] = pick(PAINT), trim = '#fff8ea', post = '#5f4431', shut = pick(['#2f6f73', '#9a3b2a', '#3e6b45', '#33507c']), roof = pick([['#a9472f', '#bf5a3c'], ['#7f8f9d', '#93a3b0'], ['#457c83', '#57929a'], ['#8d4a36', '#a35b43']]), W = 4.2, D = 3.2, Y = 2.3, H = 2.1, wing = rnd() < 0.5 ? 1 : -1;
+  for (const a of [-1.9, -0.65, 0.65, 1.9]) for (const b of [-1.45, 1.35, 2.5]) { add(g, box(0.2, 2.2, 0.2, 0), post, a, 1.1, b); add(g, box(0.36, 0.22, 0.36, 0), '#b7aca0', a, 0.95, b); }
+  add(g, box(W + 0.2, 0.18, D + 1.5, 0), '#8b6243', 0, Y - 0.05, 0.55); for (let i = 0; i < 6; i++) add(g, box(W + 0.24, 0.04, 0.2, 0), i % 2 ? '#a87c57' : '#99704d', 0, Y + 0.055, 1.62 + i * 0.22);
+  add(g, box(W - 0.4, H, D - 0.2, 0), c2, 0, Y + H / 2, -0.1); for (let i = 0; i < 9; i++) add(g, box(W - 0.32, 0.17, D - 0.12, 0), c, 0, Y + 0.2 + i * 0.228, -0.1); for (const a of [-1, 1]) add(g, box(0.16, H, 0.16, 0), trim, a * (W / 2 - 0.2), Y + H / 2, D / 2 - 0.2);
+  const f = D / 2 - 0.16; // front wall: a door between two shuttered windows
+  add(g, box(0.98, 1.72, 0.1, 0), trim, 0, Y + 0.88, f); add(g, box(0.76, 1.6, 0.1, 0), shut, 0, Y + 0.82, f + 0.04); for (const a of [-0.19, 0.19]) for (const b of [0.45, 1.15]) add(g, box(0.27, 0.5, 0.04, 0), '#fff1cf', a, Y + b, f + 0.09); add(g, box(0.78, 0.22, 0.04, 0), win('#ffd27a'), 0, Y + 1.53, f + 0.1);
+  const window_ = (q, x0, y0, z0, r) => { const o = G(); add(o, box(0.92, 1.1, 0.08, 0), trim); add(o, box(0.74, 0.92, 0.08, 0), '#33434e', 0, 0, 0.03); add(o, box(0.72, 0.9, 0.02, 0), win('#ffd27a'), 0, 0, 0.08); add(o, box(0.05, 0.92, 0.05, 0), trim, 0, 0, 0.08); for (const a of [-1, 1]) { add(o, box(0.4, 0.98, 0.05, 0), shut, a * 0.6, 0, 0.16, { r: [0, -a * 0.5, 0] }); for (let i = 0; i < 4; i++) add(o, box(0.3, 0.04, 0.03, 0), trim, a * 0.6, -0.33 + i * 0.22, 0.2, { r: [0, -a * 0.5, 0] }); } add(o, box(1.05, 0.08, 0.2, 0), trim, 0, -0.6, 0.06); o.position.set(x0, y0, z0); o.rotation.y = r; q.add(o); };
+  for (const a of [-1, 1]) { window_(g, a * 1.25, Y + 1.12, f, 0); window_(g, a * (W / 2 - 0.17), Y + 1.12, -0.2, a * PI / 2); }
+  for (const a of [-2.05, -0.7, 0.7, 2.05]) add(g, box(0.13, 2, 0.13, 0), trim, a, Y + 1, 2.72); // veranda with turned rails
+  for (const a of [-1, 1]) { add(g, box(1.36, 0.09, 0.1, 0), trim, a * 1.38, Y + 0.72, 2.72); add(g, box(1.36, 0.07, 0.08, 0), trim, a * 1.38, Y + 0.2, 2.72); for (let i = 0; i < 6; i++) add(g, box(0.07, 0.5, 0.05, 0), trim, a * (0.86 + i * 0.21), Y + 0.46, 2.72); add(g, box(0.1, 0.09, 1.15, 0), trim, a * 2.05, Y + 0.72, 2.12); }
+  const gable = (w, h, d, x0, y0, z0, r, deco) => { // steep roof with ribs, bargeboards and a carved gable
+    const o = G(), hw = w / 2, sl = Math.hypot(hw, h), an = Math.atan2(h, hw); const s = new THREE.Shape(); s.moveTo(-hw + 0.3, 0); s.lineTo(0, h - 0.2); s.lineTo(hw - 0.3, 0); s.closePath(); add(o, ext(s, d - 0.7), c, 0, 0, -d / 2 + 0.35);
+    for (const a of [-1, 1]) { add(o, box(sl + 0.16, 0.12, d, 0), roof[0], a * hw / 2, h / 2, 0, { r: [0, 0, -a * an] }); const n = Math.round(d / 0.42); for (let i = 0; i <= n; i++) add(o, box(sl + 0.16, 0.07, 0.1, 0), roof[1], a * hw / 2 + a * Math.sin(an) * 0.08, h / 2 + Math.cos(an) * 0.08, -d / 2 + (i / n) * d, { r: [0, 0, -a * an] }); for (const e of [-1, 1]) add(o, box(sl + 0.2, 0.22, 0.09, 0), trim, a * hw / 2, h / 2 - 0.05, e * (d / 2 + 0.02), { r: [0, 0, -a * an] }); }
+    add(o, box(0.26, 0.16, d + 0.1, 0), roof[1], 0, h + 0.08, 0); if (deco) { for (const e of [-1, 1]) add(o, box(0.1, 0.6, 0.09, 0), trim, e * 0.14, h + 0.24, d / 2 + 0.03, { r: [0, 0, -e * 0.5] }); for (let i = -3; i <= 3; i++) add(o, box(0.1, (h - 0.3) * (1 - Math.abs(i) / 4.4), 0.05, 0), i % 2 ? trim : c2, i * 0.26, (h - 0.3) * (1 - Math.abs(i) / 4.4) / 2 + 0.03, d / 2 - 0.3); }
+    o.position.set(x0, y0, z0); o.rotation.y = r; g.add(o); };
+  gable(D + 1.2, 1.75, W + 0.7, 0, Y + H, -0.1, PI / 2, false); gable(2.5, 1.25, 2.6, 0, Y + H + 0.02, 1.85, 0, true); add(g, box(W + 0.5, 0.1, 1.5, 0), roof[0], 0, Y + H - 0.1, 2.25, { r: [0.2, 0, 0] }); for (let i = 0; i < 11; i++) add(g, box(0.09, 0.06, 1.5, 0), roof[1], -2.3 + i * 0.46, Y + H - 0.03, 2.25, { r: [0.2, 0, 0] });
+  for (let i = 0; i < 6; i++) { add(g, box(1.05, 0.12, 0.34, 0), i % 2 ? '#b78b63' : '#a67a54', wing * (2.45 + i * 0.26), Y - 0.3 - i * 0.22, 2.35, { r: [0, PI / 2, 0] }); } for (const e of [-0.5, 0.5]) add(g, box(1.95, 0.1, 0.08, 0), trim, wing * 3.05, Y + 0.05, 2.35 + e, { r: [0, 0, -wing * 0.7] });
+  for (const a of [-1.75, 1.6]) { add(g, cyl(0.17, 0.12, 0.26, 8), '#c8673e', a, Y + 0.2, 2.4); add(g, tuft, pick(['#58a04c', '#7dba52']), a, Y + 0.5, 2.4, { s: [0.28, 0.28, 0.28] }); add(g, ball, pick(['#ef5f8f', '#ffd34d']), a + 0.1, Y + 0.7, 2.48, { s: [0.07, 0.07, 0.07] }); }
+  if (rnd() < 0.5) { for (let i = 0; i < 5; i++) add(g, box(0.36, R(0.4, 0.62), 0.03, 0), pick(['#ee4a2b', '#fbf7ee', '#4f6fc0', '#ffc21a', '#ef6f92']), -0.95 + i * 0.47, 1.62, 1.95); add(g, box(2.9, 0.025, 0.025, 0), '#efe6d2', 0, 1.9, 1.95); }
+  g.position.set(x, 0, z); g.rotation.y = ry; p.add(g);
 }
 function palm(p, x, y, z, h = R(5, 8)) {
-  const g = G(), b = R(-0.8, 0.8); add(g, tube([V(0, 0, 0), V(b * 0.3, h * 0.5, 0), V(b, h, 0)], 0.17, 6, 6), '#9a7450'); const t = (u) => Math.sin(Math.min(1, u * 1.05 + 0.08) * 3.1); t.flat = 0.22;
-  for (let i = 0; i < 11; i++) { const a = i * 2.4 + rnd() * 0.4, e = (i / 11) * 1.5 - 0.3, L = 2.5 + rnd() * 0.5; add(g, tube([V(b, h, 0), V(b + Math.cos(a) * L * 0.5, h + 0.85 - e * 0.6, Math.sin(a) * L * 0.5), V(b + Math.cos(a) * L, h - 0.1 - e, Math.sin(a) * L)], 0.27, 7, 4, t), ['#3a9150', '#4fa858', '#74bf5c'][i % 3]); } for (let i = 0; i < 3; i++) add(g, sph8, '#8a5a2b', b + Math.cos(i * 2) * 0.25, h - 0.2, Math.sin(i * 2) * 0.25, { s: [0.16, 0.2, 0.16] }); g.position.set(x, y, z); p.add(g);
+  const g = G(), b = R(-0.9, 0.9), bend = [V(0, 0, 0), V(b * 0.15, h * 0.35, 0), V(b * 0.55, h * 0.72, 0), V(b, h, 0)], cv = new THREE.CatmullRomCurve3(bend); add(g, tube(bend, 0.2, 9, 7, (t) => 1.25 - 0.62 * t), '#a07a55'); add(g, cyl(0.24, 0.38, 0.4, 7), '#8a6646', 0, 0.16, 0);
+  for (let i = 1; i < 9; i++) { const q = cv.getPointAt(i / 9.5), r = 0.27 - 0.12 * (i / 9); add(g, cyl(r, r * 0.86, 0.1, 7), i % 2 ? '#86633f' : '#b48c63', q.x, q.y, q.z); }
+  const n = 12; for (let i = 0; i < n; i++) { const up = i % 3, L = [2.9, 2.7, 2.1][up] * R(0.92, 1.1); add(g, frond, ['#3f8f49', '#5aa850', '#86c25c'][up], b, h + 0.05, 0, { s: [L, L * 0.95, L], r: [0, i * 2.399 + rnd() * 0.3, [-0.42, -0.02, 0.48][up]] }); }
+  for (let i = 0; i < 4; i++) add(g, sph8, i % 2 ? '#7a9a3c' : '#93592a', b + Math.cos(i * 1.7) * 0.26, h - 0.2, Math.sin(i * 1.7) * 0.26, { s: [0.17, 0.21, 0.17] }); g.position.set(x, y, z); g.rotation.y = rnd() * 6; p.add(g);
 }
-const ico = new THREE.IcosahedronGeometry(1, 2);
-function tree(p, x, y, z, s = R(1, 1.8)) { add(p, tube([V(0, 0, 0), V(0.1 * s, 0.9 * s, 0), V(-0.05 * s, 1.9 * s, 0.1)], 0.2 * s, 4, 6), '#6f4d35', x, y, z); const c = pick([['#3b8f4e', '#58ad58', '#7cc766'], ['#2f7d4d', '#4a9c57', '#6bb860'], ['#5f9e46', '#7db851', '#a0cf62']]); for (const [a, b, d, r, i] of [[0, 2, 0, 1.15, 0], [-0.75, 1.75, 0.3, 0.8, 0], [0.8, 1.85, -0.2, 0.85, 0], [0.15, 2.65, 0.1, 0.9, 1], [-0.45, 2.45, -0.4, 0.72, 1], [0.3, 3.1, -0.05, 0.55, 2]]) add(p, leafy, c[i], x + a * s, y + b * s, z + d * s, { s: [r * s, r * 0.82 * s, r * s], r: [0, a * 5, 0] }); }
+function tree(p, x, y, z, s = R(1, 1.8)) {
+  const g = G(), kind = rnd(), clump = (a, b, d, r, c, k = 0.8) => { add(g, ico, c[0], a, b, d, { s: [r * 0.84, r * 0.84 * k, r * 0.84] }); add(g, tuft, c[1], a, b, d, { s: [r, r * k, r], r: [0, a * 7 + d * 3, 0] }); add(g, tuftTop, c[2], a, b + 0.05, d, { s: [r * 1.03, r * k * 1.05, r * 1.03], r: [0, a * 5 + 1, 0] }); }, limb = (a, r) => add(g, tube(a, r, 5, 6, (t) => 1.15 - 0.65 * t), '#76543a');
+  if (kind < 0.36) { // rain tree: a wide umbrella
+    const c = ['#2f6b3c', '#4b9148', '#8abf55']; limb([V(0, 0, 0), V(0.08, 0.9, 0), V(0, 1.7, 0)], 0.24); for (const [a, d] of [[-1.05, 0.2], [0.95, -0.3], [0.1, 0.95], [-0.1, -0.95]]) limb([V(0, 1.45, 0), V(a * 0.5, 1.95, d * 0.5), V(a, 2.35, d)], 0.12);
+    for (const [a, b, d, r] of [[0, 2.85, 0, 1.15], [-1.15, 2.5, 0.25, 0.95], [1.1, 2.55, -0.3, 0.98], [0.15, 2.45, 1.1, 0.88], [-0.15, 2.5, -1.1, 0.9]]) clump(a, b, d, r, c, 0.56);
+  } else if (kind < 0.72) { // mango: tall and round
+    const c = ['#2c6138', '#3f8a49', '#74b457']; limb([V(0, 0, 0), V(-0.08, 0.7, 0.03), V(0.04, 1.6, 0)], 0.23); limb([V(0, 1, 0), V(0.4, 1.5, 0.1), V(0.7, 1.9, 0.15)], 0.1); for (const [a, b, d, r] of [[0, 2.1, 0, 1.05], [-0.62, 1.95, 0.3, 0.74], [0.68, 2, -0.15, 0.78], [0.05, 2.85, 0.05, 0.82], [-0.2, 2.35, -0.6, 0.7]]) clump(a, b, d, r, c); for (let i = 0; i < 6; i++) add(g, ball, '#ffb52e', Math.cos(i * 1.1) * 0.95, 1.7 + (i % 3) * 0.3, Math.sin(i * 1.1) * 0.95, { s: [0.1, 0.13, 0.1] });
+  } else if (kind < 0.88) { // in flower
+    const f = pick([['#7a3a5c', '#e0649a', '#ffa3c4'], ['#a34a22', '#f07a35', '#ffb45e'], ['#8a7420', '#f2c230', '#ffe682']]); limb([V(0, 0, 0), V(0.12, 0.7, 0), V(-0.05, 1.5, 0)], 0.18); limb([V(0.05, 0.9, 0), V(0.45, 1.4, 0.1), V(0.75, 1.8, 0.1)], 0.09); for (const [a, b, d, r, k] of [[0, 2, 0, 0.92, 0], [-0.6, 1.8, 0.2, 0.62, 1], [0.68, 1.95, 0, 0.7, 0], [0.05, 2.6, 0, 0.62, 0], [0, 1.75, -0.55, 0.6, 1]]) clump(a, b, d, r, k ? ['#2f6b3c', '#4b9148', '#7db554'] : f);
+  } else for (let i = 0; i < 3; i++) { // banana clump
+    const a = i * 2.1, X = Math.cos(a) * 0.4, Z = Math.sin(a) * 0.4, H = R(1.1, 1.7); add(g, cyl(0.11, 0.17, H, 7), '#9bb060', X, H / 2, Z); for (let k = 0; k < 6; k++) add(g, broad, k % 2 ? '#62ad4a' : '#8ccb58', X, H - 0.05, Z, { s: [R(1.3, 1.75), 1.4, 1.35], r: [0, k * 1.05 + i, 0.75 - (k % 3) * 0.3] }); }
+  g.scale.setScalar(s); g.position.set(x, y, z); g.rotation.y = rnd() * 6; p.add(g);
+}
 function bridge(p, z) {
   const c = new THREE.CatmullRomCurve3([V(-26, 5, z), V(-9, 5.8, z), V(0, 6, z), V(9, 5.8, z), V(26, 5, z)]), n = 26;
   for (let i = 0; i < n; i++) { const a = c.getPointAt(i / n), b = c.getPointAt((i + 1) / n), m = a.clone().add(b).multiplyScalar(0.5); add(p, box(a.distanceTo(b) + 0.1, 0.4, 2.2, 0), '#fff6e4', m.x, m.y, m.z); add(p, box(a.distanceTo(b) * 0.7, 0.16, 0.14, 0), lamp('#f0b429'), m.x, m.y + 0.3, m.z + 1.1); }
@@ -194,5 +256,5 @@ export function buildChunk(id, variant, special) {
     bank(-1, '#7fb866', '#b89468'); bank(1, '#86bd6a', '#b89468'); if (special) { fort(p, 20, -20); for (const z of [-4, -36]) { palm(p, 14, 0.9, z); tree(p, 24, 0.9, z); } }
     for (let z = -4; z > -L; z -= 8) for (const s of [-1, 1]) { if (special && s > 0) continue; stilt(p, s * (14 + R(0, 1.2)), z, (-s * PI) / 2); if (rnd() < 0.6) stilt(p, s * (23 + R(0, 3)), z + 2, (-s * PI) / 2); palm(p, s * (18.6 + R(0, 2)), 0.9, z - 3); if (rnd() < 0.6) tree(p, s * (28 + R(0, 5)), 0.9, z); } for (const s of [-1, 1]) { add(p, box(3, 0.2, 1.3, 0), '#a87a50', s * 11, 0.9, mid + s * 8); meadow(s, 12.4, 28, 26); boat(p, s * 9.9, 0.05, mid + s * 11, s * 0.2, pick(COL3)); for (let i = 0; i < 3; i++) person(p, s * R(12.2, 13.4), 0.92, -R(1, L - 1)); }
   } else for (const [x, z, s] of variant % 2 ? [[-21, -8, 9], [24, -28, 12]] : [[21, -10, 9], [-25, -30, 13]]) { add(p, sph, '#f3d9a0', x, -0.6, z, { s: [s, 1.8, s * 0.8] }); add(p, sph, '#6fb35f', x, -0.2, z, { s: [s * 0.72, 2.6, s * 0.55] }); for (let i = 0; i < 5; i++) palm(p, x + R(-0.5, 0.5) * s, 1.4, z + R(-0.35, 0.35) * s); for (let i = 0; i < 4; i++) add(p, new THREE.IcosahedronGeometry(1, 1), '#9b8f86', x + R(-0.8, 0.8) * s, 0.2, z + R(0.5, 0.75) * s, { s: [1.2, 1.1, 1] }); }
-  return bake(p);
+  return { near: bake(p), far: bake(p, { far: true, cast: false }) };
 }

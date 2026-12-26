@@ -52,10 +52,10 @@ export class View {
   resize() { const w = window.innerWidth || 1, h = window.innerHeight || 1; this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.fov = w < h ? 74 : 62; this.cam.updateProjectionMatrix(); this.portrait = w < h; if (this.fin && this.fin.ok && LEVELS[this.level].fin) this.fin.size(); }
   setBird(id) { if (this.birdId === id) return; if (this.bird) this.scene.remove(this.bird); this.birdId = id; this.bird = buildBird(id); this.scene.add(this.bird); }
 
-  chunkMesh(k) { // k = block number along the route
+  chunkMesh(k, far) { // k = block number along the route
     const L = LAP / CHUNK, j = Math.abs(k) % L, D = districtAt(j * CHUNK + 1), n = Math.floor(D.d / CHUNK), id = D.info.id;
     const sp = (id === 'waterfront' && n === Math.floor(BRIDGE_AT / CHUNK)) || (id === 'kampung' && n === Math.floor(D.info.stampAt / CHUNK)), key = sp ? id + 'S' : id + (n % (id === 'sea' ? 2 : 3));
-    if (!this.baked[key]) this.baked[key] = buildChunk(id, n % 3, sp); return copy(this.baked[key]);
+    if (!this.baked[key]) this.baked[key] = buildChunk(id, n % 3, sp); return copy(this.baked[key][far ? 'far' : 'near']);
   }
   // build one missing scenery block per call, so nothing stutters mid-flight
   warm() { for (let k = 0; k < LAP / CHUNK; k++) { const c = Object.keys(this.baked).length; this.chunkMesh(k); if (Object.keys(this.baked).length > c) return true; } return false; }
@@ -92,7 +92,7 @@ export class View {
     this.t += dt; const s = f.s, t = this.t, calm = opts.calm, wl = f.water; this.palette(f, dt, opts);
     // scenery blocks
     const k0 = Math.floor((s - 14) / CHUNK) - (opts.behind || 0), n = LEVELS[this.level].n; for (const [k, g] of this.chunks) if (k < k0 || k > k0 + n) { this.scene.remove(g); this.chunks.delete(k); }
-    for (let k = k0; k <= k0 + n; k++) { if (!this.chunks.has(k)) { const g = this.chunkMesh(k); this.chunks.set(k, g); this.scene.add(g); } const g = this.chunks.get(k); g.position.z = s - k * CHUNK; const sh = Math.abs(k - Math.floor(s / CHUNK)) < 2; if (g.userData.sh !== sh) { g.userData.sh = sh; g.children[0].castShadow = sh; } }
+    for (let k = k0; k <= k0 + n; k++) { const far = k > Math.floor(s / CHUNK) + 1 + (this.level === 0 ? 1 : 0), old = this.chunks.get(k); if (old && old.userData.far !== far) { this.scene.remove(old); this.chunks.delete(k); } if (!this.chunks.has(k)) { const g = this.chunkMesh(k, far); g.userData.far = far; this.chunks.set(k, g); this.scene.add(g); } const g = this.chunks.get(k); g.position.z = s - k * CHUNK; const q = k - Math.floor(s / CHUNK), sh = q >= (this.level ? 0 : -1) && q < 2; if (g.userData.sh !== sh) { g.userData.sh = sh; g.children[0].castShadow = sh; } }
     this.water.position.y = wl; U.s.value = s % 3000; U.start.value = s < 260 ? 1 : 0; U.t.value = t % 600; U.foam.value = clamp((0.9 - wl) * 4, 0, 1); const lowK = f.dead ? 0 : clamp(1 - (f.y - f.floor() - 0.9) / 1.6, 0, 1) * (f.floor() === wl ? 1 : 0); U.wake.value.set(f.x, 0, lowK);
     if (lowK > 0.25 && dt > 0 && (this.sprayT = (this.sprayT || 0) + dt) > 0.05) { this.sprayT = 0; this.burst(2, f.x + (Math.random() - 0.5) * 1.6, wl + 0.1, 0.6, ['#ffffff', '#d8f5f2'], 2.4, 2.2, 0.09); }
     // things on the route
@@ -105,7 +105,7 @@ export class View {
       if (e.t === 'target') g.position.y -= e.street ? 1.7 : 2.25;
       if (e.t === 'power') { g.rotation.y = Math.sin(t * 1.4) * 0.6; g.position.y += Math.sin(t * 2.5 + e.id) * 0.15; }
       if (e.t === 'rock') g.scale.set(e.r, e.h, e.r); g.visible = !(z > 1.2 && (e.t === 'kite' || e.t === 'smoke'));
-      if (e.t === 'kite') { g.rotation.z = Math.cos(t * e.w + e.ph) * 0.3; const p = g.userData.str.geometry.attributes.position, x1 = e.x + 3; for (let i = 0; i < 10; i++) { const u = i / 9; p.setXYZ(i, x1 + (f.ex(e) - x1) * u, wl + (y - 1.8 - wl) * u ** 1.15, z); } p.needsUpdate = true; }
+      if (e.t === 'kite') { g.rotation.z = Math.cos(t * e.w + e.ph) * 0.3; g.rotation.x = -0.16 + Math.sin(t * 5 + e.ph) * 0.05; g.rotation.y = Math.sin(t * e.w + e.ph) * 0.22; const p = g.userData.str.geometry.attributes.position, x1 = e.x + 3; for (let i = 0; i < 10; i++) { const u = i / 9; p.setXYZ(i, x1 + (f.ex(e) - x1) * u, wl + (y - 1.8 - wl) * u ** 1.15, z); } p.needsUpdate = true; }
     }
     for (const [id, g] of this.objs) if (!seen.has(id)) { this.free(g); this.objs.delete(id); }
     for (const c of this.coins) { c.count = nc; c.instanceMatrix.needsUpdate = true; }
