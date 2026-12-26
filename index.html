@@ -10,6 +10,17 @@
 <title>Hornbill Express</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="icon" href="img/icon-32.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="img/icon-180.png">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Hornbill Express">
+<meta property="og:description" content="Fly kuih across Kuching before the river rises.">
+<meta property="og:url" content="https://ruminoxq.github.io/hornbill-express-fly/">
+<meta property="og:image" content="https://ruminoxq.github.io/hornbill-express-fly/img/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Hornbill Express postmark: a hornbill flying over Mount Santubong">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="preload" href="fonts/unbounded-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="fly.css">
 </head>
@@ -39,7 +50,7 @@
 
 <main id="ui">
   <section id="s-title" class="screen">
-    <div><h1 class="logo art" id="logo"><span data-t="Hornbill">Hornbill</span><br><span class="y" data-t="Express">Express</span></h1><p id="tagline">Fly kuih across Kuching before the river rises.</p><p id="bestLine" class="hidden"></p><p id="eventLine" class="hidden"></p></div>
+    <div><h1 class="brand" id="logo"><img src="img/logo.svg" width="1088" height="762" alt="Hornbill Express"></h1><p id="tagline">Fly kuih across Kuching before the river rises.</p><p id="bestLine" class="hidden"></p><p id="eventLine" class="hidden"></p></div>
     <div class="foot">
       <button id="flyBtn" class="btn big" type="button">Fly</button><p id="anyLine">Tap the screen, hit a key or pick up the controller</p>
       <nav id="menu">
@@ -123,7 +134,7 @@
       <p class="mute">Scores stay on this device and are deleted after 7 days. <span id="perf"></span></p>
     </div>
   </section>
-  <section id="s-loading" class="screen"><h1 class="logo art"><span data-t="Hornbill">Hornbill</span><br><span class="y" data-t="Express">Express</span></h1><p id="loadMsg">Getting the wind up</p><div id="bar"><i></i></div></section>
+  <section id="s-loading" class="screen"><h1 class="brand word"><img src="img/wordmark.svg" alt="Hornbill Express"></h1><p id="loadMsg">Getting the wind up</p><div id="bar"><i></i></div></section>
 </main>
 <button id="corner" type="button" tabindex="-1" aria-label="Staff"></button>
 <script type="module" src="main.js"></script>

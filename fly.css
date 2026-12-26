@@ -130,3 +130,6 @@ input[type=range] { width: 150px; accent-color: var(--ink); height: 32px; } inpu
 
 #kTable { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr) minmax(0, 1fr); gap: 7px 10px; align-items: center; } #kTable b { font-weight: 800; font-size: 14px; color: var(--mute); } #kTable span { font-weight: 700; } #kTable button { height: 44px; padding: 0 8px; border: 2px solid var(--ink); border-radius: 11px; background: #fff; font-weight: 800; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } #kTable button.wait { background: var(--yel); } #kTable i { font-style: normal; color: var(--mute); font-weight: 700; font-size: 15px; padding-left: 10px; }
 #changeKeys { width: 100%; } #s-keys .sheet { gap: 10px; }
+
+.brand { width: clamp(236px, min(74vw, 46vh), 500px); margin: 0; filter: drop-shadow(0 8px 18px rgba(29, 26, 36, 0.35)); } .brand img { display: block; width: 100%; height: auto; } .brand.word { width: min(560px, 82vw); filter: none; } #s-title .brand { margin-top: -14px; } #s-title #tagline { margin-top: 12px; }
+@media (max-height: 520px) and (orientation: landscape) { #s-title .brand { width: 190px; margin-top: -8px; } #s-title #tagline { margin-top: 4px; } }

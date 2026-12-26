@@ -12,7 +12,7 @@
 <style>
 html, body { background: var(--yel); font-size: min(1vw, 1.78vh); }
 .top { height: 17rem; background: var(--ink) url(img/tv.webp) center 45% / cover no-repeat; display: flex; justify-content: space-between; align-items: center; padding: 0 3.8rem; }
-.top .logo { font-size: 5.8rem; }
+.top .brand { width: 18rem; }
 .landed { background: var(--paper); border-radius: 1rem; padding: 1.1rem 1.5rem; font-size: 1.25rem; } .landed b { display: block; font: 800 1.9rem/1.2 Unbounded, sans-serif; letter-spacing: -0.02em; }
 .race { padding: 2.2rem 3.8rem; } .race h2 { font-size: 2.6rem; margin-bottom: 1.2rem; }
 .lane { display: flex; align-items: center; gap: 1.3rem; margin: 1.2rem 0; font-weight: 800; font-size: 1.7rem; } body.eight .lane { margin: 0.15rem 0; } .lane > span { width: 17rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .lane > b { width: 11rem; text-align: right; font: 800 1.7rem Unbounded, sans-serif; } .lane div { position: relative; flex: 1; height: 3.8rem; } .lane div::before, .lane div i { content: ''; position: absolute; left: 0; top: 1.75rem; height: 0.32rem; border-radius: 1rem; background: var(--ink); } .lane div::before { right: 0; opacity: 0.18; } .lane img { position: absolute; top: 0; width: 3.8rem; margin-left: -1.9rem; }
@@ -21,7 +21,7 @@ html, body { background: var(--yel); font-size: min(1vw, 1.78vh); }
 </style>
 </head>
 <body>
-<div class="top"><h1 class="logo art"><span data-t="Hornbill">Hornbill</span><br><span class="y" data-t="Express">Express</span></h1><div class="landed" id="landed"></div></div>
+<div class="top"><h1 class="brand"><img src="img/logo.svg" alt="Hornbill Express"></h1><div class="landed" id="landed"></div></div>
 <div class="race"><h2 id="h">Who flew furthest today?</h2><div class="marks"><div id="marks"></div></div><div id="lanes"></div><p id="note"></p></div>
 <script type="module">
 import * as store from './store.js';
