@@ -1,6 +1,6 @@
 // Hornbill Express · © 2026 Kiu Kwan Tai. All rights reserved.
 // Screens, controls (touch, mouse, keyboard, controller), sound and booth behaviour for the flying game.
-import { Flight, autopilot, POWER, CEIL, STAMPS, clamp } from './game.js';
+import { Flight, POWER, CEIL, STAMPS, clamp } from './game.js';
 import { View, webglOK } from './view.js';
 import { BIRDS } from './models.js';
 import * as store from './store.js';
@@ -23,19 +23,24 @@ const stickOn = () => { const on = S().steering === 'stick' && device === 'touch
 function apply() {
   const s = S(); A.set({ music: s.music / 100, sfx: s.sfx / 100, master: s.master / 100 }); document.body.classList.toggle('calm', s.reduceMotion); document.body.classList.toggle('kiosk', s.kiosk); stickOn();
   $('flyBtn').textContent = s.kiosk ? (coarse ? 'Tap to fly' : 'Press any button to fly') : 'Fly'; $('eventLine').classList.toggle('hidden', !(s.showEvent && s.eventName)); $('eventLine').textContent = s.eventName; $('prizeLine').classList.toggle('hidden', !(s.showPrize && s.prizeText)); $('prizeLine').textContent = s.prizeText;
-  $('attractList').innerHTML = rows(5); if (flight) flight.set = { ...flight.set, aimHelp: s.aimHelp };
+  $('attractList').innerHTML = rows(5); { const b = store.top(1)[0]; $('bestLine').classList.toggle('hidden', !b || s.kiosk); if (b) $('bestLine').textContent = `${s.dailyReset ? 'Best today' : 'Best'}: ${b.name}, ${metres(b.dist)}`; } if (flight) flight.set = { ...flight.set, aimHelp: s.aimHelp };
 }
 const rows = (n) => store.top(n).map((r, i) => `<li><b>${i + 1}</b><span>${esc(r.name)}</span><i>${metres(r.dist)}</i></li>`).join('') || '<li><span>No flights yet. Be the first!</span></li>';
 function toast(t, sub = '', cls = '') { const e = document.createElement('div'); e.className = 'toast ' + cls; e.innerHTML = `<b>${esc(t)}</b>${esc(sub)}`; $('toasts').append(e); setTimeout(() => e.remove(), 1700); while ($('toasts').children.length > 2) $('toasts').firstChild.remove(); }
 function fullscreen() { try { if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {}); } catch (e) { /* not supported */ } }
 let wake = null; async function stayAwake() { try { if (!wake && navigator.wakeLock) { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => { wake = null; }); } } catch (e) { /* not supported */ } }
 
-function newDemo() { demo = new Flight({ seed: 3 + Math.floor(Math.random() * 1e6), settings: { difficulty: 'easy' } }); demo.demo = true; cut = true; }
+function newDemo() { demo = new Flight({ seed: 3, settings: { difficulty: 'easy' } }); demo.demo = true; demo.ents = []; demo.nextAt = 1e12; demo.s = 130; demo.y = 3.6; cut = true; veil(); }
+function veil() { const v = $('veil'); v.classList.add('on'); requestAnimationFrame(() => requestAnimationFrame(() => v.classList.remove('on'))); }
+let intro = 1; const INTRO = 1.9; // seconds the camera takes to sweep in behind the bird
+function banner(t, sub = '') { const b = $('banner'); b.classList.add('hidden'); b.children[0].textContent = t; b.children[1].textContent = sub; void b.offsetWidth; b.classList.remove('hidden'); clearTimeout(banner.t); banner.t = setTimeout(() => b.classList.add('hidden'), 2250); }
+function pop(t, sub = '', plain) { const e = document.createElement('b'); e.className = plain ? 'plain' : ''; e.innerHTML = `${esc(t)}${sub ? `<small>${esc(sub)}</small>` : ''}`; $('pop').replaceChildren(e); setTimeout(() => e.remove(), 1100); }
+function countUp(el, n, fmt) { const t0 = now(), go = () => { const u = S().reduceMotion ? 1 : clamp((now() - t0) / 900, 0, 1); el.textContent = fmt(Math.round(n * (1 - (1 - u) ** 3))); if (u < 1 && mode === 'over') requestAnimationFrame(go); else el.textContent = fmt(n); }; go(); }
 function goTitle() { Object.keys(timers).forEach(stop); mode = 'title'; flight = null; A.stopMusic(); A.rain(0); view.setBird(store.db.courier); newDemo(); apply(); show('title'); }
 function start(again) {
   Object.keys(timers).forEach(stop); A.unlock(); if (S().lockFull) fullscreen(); if (S().kiosk) stayAwake();
   isPractice = !again && S().practice && (S().kiosk || !store.db.practised); const gold = goldNext; goldNext = false; view.setBird(gold ? 'gold' : store.db.courier);
-  flight = new Flight({ settings: { ...S() }, practice: isPractice }); mode = 'play'; cut = true; hud = {}; hintKey = ''; $('toasts').innerHTML = ''; resetInput(); show(null); A.startMusic(now());
+  flight = new Flight({ settings: { ...S() }, practice: isPractice }); mode = 'play'; cut = true; hud = {}; hintKey = ''; $('toasts').innerHTML = ''; resetInput(); show(null); A.startMusic(now()); intro = S().reduceMotion ? 1 : 0; $('hud').classList.toggle('intro', intro < 1); $('pop').replaceChildren(); $('banner').classList.add('hidden'); veil();
 }
 function pause() { if (mode !== 'play' || flight.dead) return; mode = 'paused'; A.stopMusic(); A.rain(0); openSettings('play'); }
 function resume() { mode = 'play'; resetInput(); show(null); A.startMusic(now()); }
@@ -48,7 +53,7 @@ document.querySelectorAll('[data-set]').forEach((e) => e.addEventListener(e.type
 const ENDS = { kite: 'Tangled in a kite string', mast: 'Bumped a boat mast', log: 'Hit a drift log', rock: 'Flew into the rocks', lights: 'Caught in the lights', bridge: 'Hit the footbridge', water: 'The river got you', street: 'Landed in the street', time: 'Time is up' };
 function finish() {
   const r = flight.result(), entry = store.addScore(r); store.db.practised = true; store.save(); last = { r, entry }; mode = 'over'; A.stopMusic(); A.rain(0);
-  const k = store.rank(r.dist); $('oTitle').textContent = ENDS[r.cause] || 'Good flight'; $('oDist').textContent = metres(r.dist); $('oRank').textContent = nth(k) + ' today'; $('oKuih').textContent = r.kuih; $('oBull').textContent = r.bulls; $('oTips').textContent = r.tips;
+  const k = store.rank(r.dist); $('oTitle').textContent = ENDS[r.cause] || 'Good flight'; countUp($('oDist'), r.dist, metres); $('oRank').textContent = nth(k) + ' today'; $('oKuih').textContent = r.kuih; $('oBull').textContent = r.bulls; $('oTips').textContent = r.tips;
   const got = r.landmarks.filter((l) => !store.passport(lastName).includes(l)); $('oStamp').textContent = got.length ? `New stamp${got.length > 1 ? 's' : ''}: ${got.join(', ')}` : ''; $('saveName').classList.remove('hidden'); show('over');
   if (S().kiosk) { if (k <= 10) timers.over = setTimeout(openName, 3500); else countdown($('oAuto'), S().attractAfter, goTitle); }
 }
@@ -157,7 +162,7 @@ function buzz(ms, k) { if (!S().vibrate) return; try { const p = [...navigator.g
 let hud = {}, hintKey = '', thunderT = 0; const txt = (id, t) => { if (hud[id] !== t) { hud[id] = t; $(id).textContent = t; } }, css = (id, k, v) => { const q = id + k; if (hud[q] !== v) { hud[q] = v; $(id).style[k] = v; } }, cls = (id, c, on) => { const q = id + '.' + c; if (hud[q] !== on) { hud[q] = on; $(id).classList.toggle(c, on); } };
 function drawHud() {
   const f = flight; txt('hDist', S().timeLimit ? `${metres(f.s)} · ${Math.max(0, Math.ceil(S().timeLimit - f.time))} s` : metres(f.s)); txt('hTips', String(f.tips));
-  const t = f.nextTarget(), a = f.aim(); if (t) { const d = t.d - f.s; txt('hWho', t.who); txt('hAhead', a.q ? 'Drop now!' : Math.abs(a.x - t.x) > 2 && d < 60 ? (t.x > a.x ? 'Steer right' : 'Steer left') : `${Math.max(0, Math.round(d / 10) * 10)} m ahead`); } else { txt('hWho', 'Next delivery'); txt('hAhead', 'Keep flying'); } cls('order', 'now', a.q > 0); if (a.q && !hud.q && A.ctx) A.tone(880, 0.09, 'triangle', 0.14); hud.q = a.q;
+  const t = f.nextTarget(), a = f.aim(); if (t) { const d = t.d - f.s; txt('hWho', t.who); txt('hAhead', a.q ? 'Drop now!' : Math.abs(a.x - t.x) > 2 && d < 60 ? (t.x > a.x ? 'Steer right' : 'Steer left') : `${Math.max(0, Math.round(d / 10) * 10)} m ahead`); } else { txt('hWho', 'Next delivery'); txt('hAhead', 'Keep flying'); } cls('order', 'now', a.q > 0); cls('dropBtn', 'go', a.q > 0); css('hBar', 'transform', `scaleX(${t ? clamp(1 - (t.d - f.s) / 120, 0, 1).toFixed(2) : 0})`); if (a.q && !hud.q && A.ctx) A.tone(880, 0.09, 'triangle', 0.14); hud.q = a.q;
   if (hud.l !== f.lives) { hud.l = f.lives; [...$('lives').children].forEach((e, i) => e.classList.toggle('off', i >= f.lives)); $('lives').setAttribute('aria-label', f.lives + ' feathers left'); }
   const pc = (v) => (clamp(v / CEIL, 0, 1) * 100).toFixed(1) + '%', fl = f.floor(); css('tWater', 'height', pc(f.water)); css('tBand', 'bottom', pc(fl)); css('tBird', 'bottom', `calc(${pc(f.y - 0.3)})`); cls('tape', 'storm', f.water > 2.5);
   const P = Object.entries(f.power).map(([k, v]) => [k, Math.ceil(v) + ' s']); if (f.helmet) P.push(['helmet', 'On']); if (f.double) P.push(['double', 'Next ×2']); const h = P.map(([k, v]) => `<div><img src="img/${k === 'double' ? 'parcel' : k}.webp" alt="${POWER[k].name}">${v}</div>`).join(''); if (hud.p !== h) { hud.p = h; $('powers').innerHTML = h; }
@@ -167,11 +172,11 @@ function drawHud() {
 function events() {
   for (const e of flight.events) {
     view.event(e, flight, S().reduceMotion);
-    if (e.type === 'tip') A.tip(); else if (e.type === 'drop') { if (A.ctx) A.tone(700, 0.35, 'sine', 0.12, 0, null, 220); }
-    else if (e.type === 'deliver') { A.kuih(); if (e.bull) A.gong(); toast(e.bull ? 'Bullseye!' : 'Delivered', `+${e.add} tips, river down ${e.down} m`, 'good'); }
-    else if (e.type === 'splash') { A.splash(); toast('Missed', 'Another box is ready'); } else if (e.type === 'missed') toast('Flew past it', 'Next one is coming up');
-    else if (e.type === 'power') { A.power(); toast(POWER[e.id].name, POWER[e.id].desc); } else if (e.type === 'stamp') { A.stamp(); toast('Stamp', e.name, 'good'); } else if (e.type === 'district') { A.check(); toast(e.name, e.lap ? `Lap ${e.lap + 1}, faster now` : ''); }
-    else if (e.type === 'crash') { if (e.cause === 'water') A.splash(); else A.bump(); buzz(260, 0.9); if (e.free) toast('Careful!', 'Crashes are free in practice', 'bad'); else { toast(e.cause === 'water' ? 'Splash!' : 'Ouch!', e.lives === 1 ? 'Last feather' : e.lives ? `${e.lives} feathers left` : '', 'bad'); $('lives').classList.add('hurt'); setTimeout(() => $('lives').classList.remove('hurt'), 500); } }
+    if (e.type === 'tip') { A.tip(); const c = $('score').querySelector('img'); c.classList.remove('hit'); void c.offsetWidth; c.classList.add('hit'); } else if (e.type === 'drop') { if (A.ctx) A.tone(700, 0.35, 'sine', 0.12, 0, null, 220); }
+    else if (e.type === 'deliver') { A.kuih(); if (e.bull) A.gong(); pop(e.bull ? 'Bullseye!' : 'Delivered!', `+${e.add} tips, river down ${e.down} m`); }
+    else if (e.type === 'splash') { A.splash(); pop('Missed', 'Another box is ready', true); } else if (e.type === 'missed') toast('Flew past it', 'Next one is coming up');
+    else if (e.type === 'power') { A.power(); toast(POWER[e.id].name, POWER[e.id].desc); } else if (e.type === 'stamp') { A.stamp(); toast('Stamp', e.name, 'good'); } else if (e.type === 'district') { A.check(); banner(e.name, e.lap ? `Lap ${e.lap + 1}, faster now` : { waterfront: isPractice ? 'Practice: nothing can hurt you yet' : 'Drop kuih on the glowing rings', bazaar: 'Mind the light strings', kampung: 'Monsoon! The river rises fast', sea: 'Watch out for rocks' }[e.id]); }
+    else if (e.type === 'crash') { if (e.cause === 'water') A.splash(); else A.bump(); buzz(260, 0.9); if (e.free) toast('Careful!', 'Crashes are free in practice', 'bad'); else { toast(e.cause === 'water' ? 'Splash!' : 'Ouch!', e.lives === 1 ? 'Last feather' : e.lives ? `${e.lives} feathers left` : '', 'bad'); $('lives').classList.add('hurt'); if (!S().reduceMotion) $('edge').classList.add('on'); setTimeout(() => { $('lives').classList.remove('hurt'); $('edge').classList.remove('on'); }, 480); } }
     else if (e.type === 'helmet') { A.bump(); buzz(160, 0.5); toast('Helmet took it', ''); } else if (e.type === 'dead') A.fall();
   }
   flight.events.length = 0; const r = view.pal ? view.pal.rain : 0; A.rain(r); if (r > 0.7 && now() > thunderT) { if (thunderT) A.thunder(); thunderT = now() + 9000 + Math.random() * 9000; }
@@ -192,10 +197,10 @@ export function step(dt) {
   const pad = pads(), s = S();
   if (mode === 'play' && flight) {
     const inv = s.invert ? -1 : 1; let ix = keys.has('r') - keys.has('l') + stickV[0], iy = keys.has('u') - keys.has('d') + stickV[1]; if (pad) { ix += pad.x; iy += pad.y; } if (ix || iy) inp.tx = inp.ty = null; inp.ix = clamp(ix, -1, 1); inp.iy = clamp(iy, -1, 1) * inv; inp.dive = keys.has('dive') || fingers.size > 1 || !!(pad && pad.dive); if (!drag) inp.tx = inp.ty = null;
-    flight.update(dt, inp); events(); drawHud(); if (flight.dead && flight.deadT > 1.5) finish();
-  } else if (!flight && demo) { demo.inv = 9; demo.water = 0; demo.update(dt * 0.75, autopilot(demo)); demo.events.length = 0; }
+    if (intro < 1) { intro = Math.min(1, intro + dt / INTRO); if (intro > 0.62) $('hud').classList.remove('intro'); } flight.update(dt, inp); events(); drawHud(); if (flight.dead && flight.deadT > 1.5) finish();
+  } else if (!flight && demo) { demo.inv = 9; demo.water = 0; demo.update(dt * 0.8, { tx: Math.sin(demo.time * 0.5) * 1.8 - 1, ty: 3.5 + Math.sin(demo.time * 0.8) * 0.7 }); demo.events.length = 0; if (demo.s > 690) newDemo(); }
   const f = flight || demo; if (!f) return; const menu = f === demo;
-  if (mode !== 'staff' && mode !== 'name') view.draw(f, mode === 'paused' ? 0 : dt, { cut, calm: s.reduceMotion || menu, colorBlind: s.colorBlind, aim: s.aimHelp && !menu, dayNight: s.dayNight, tod: menu ? 'gold' : undefined, noAdapt: mode === 'paused' }); cut = false;
+  if (mode !== 'staff' && mode !== 'name') view.draw(f, mode === 'paused' ? 0 : dt, { cut, calm: s.reduceMotion || menu, colorBlind: s.colorBlind, aim: s.aimHelp && !menu, dayNight: s.dayNight, tod: menu ? 'gold' : undefined, intro: menu ? 0 : intro, behind: menu ? 5 : intro < 1 ? 4 : 0, noAdapt: mode === 'paused' }); cut = false;
 }
 function loop(t) { const dt = Math.min(0.05, (t - prev) / 1000); prev = t; if (!window.__still) step(dt); requestAnimationFrame(loop); }
 addEventListener('resize', () => view && view.resize());
@@ -203,7 +208,7 @@ addEventListener('resize', () => view && view.resize());
 async function boot() {
   if (!webglOK()) { $('loadMsg').textContent = 'This browser cannot draw 3D graphics. Try an up-to-date Chrome, Edge, Safari or Firefox.'; return; }
   await new Promise((r) => setTimeout(r, 30)); const lv = store.db.quality; view = new View($('world'), { level: lv === null ? (coarse ? 1 : 0) : lv }); view.onLevel = (l) => { store.db.quality = l; store.save(); };
-  while (view.warm()) await new Promise((r) => setTimeout(r)); document.body.classList.toggle('keysin', device === 'keys'); document.body.classList.toggle('nopc', coarse); document.body.classList.toggle('nofingers', !navigator.maxTouchPoints); store.onChange(apply); goTitle(); requestAnimationFrame((t) => { prev = t; loop(t); });
+  let n = 0; while (view.warm()) { n++; $('bar').firstChild.style.width = Math.min(100, n * 8) + '%'; await new Promise((r) => setTimeout(r)); } document.body.classList.toggle('keysin', device === 'keys'); document.body.classList.toggle('nopc', coarse); document.body.classList.toggle('nofingers', !navigator.maxTouchPoints); store.onChange(apply); goTitle(); requestAnimationFrame((t) => { prev = t; loop(t); });
 }
 window.__fly = { get mode() { return mode; }, get flight() { return flight; }, get view() { return view; }, step, start, store, openPin };
 boot();

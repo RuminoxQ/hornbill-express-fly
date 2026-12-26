@@ -14,18 +14,22 @@
 <link rel="stylesheet" href="fly.css">
 </head>
 <body>
+<div id="veil" class="on"></div>
 <canvas id="world" aria-label="The hornbill flying over Kuching"></canvas>
 <div id="touch" aria-hidden="true"></div>
 
 <div id="hud" class="hidden">
   <div class="shade"></div>
   <div id="score" class="chip"><b id="hDist">0 m</b><span><img src="img/coin.webp" alt="Tips"><i id="hTips">0</i></span></div>
-  <div id="order"><img src="img/parcel.webp" alt=""><div><b id="hWho">Next delivery</b><span id="hAhead"></span></div></div>
+  <div id="order"><img src="img/parcel.webp" alt=""><i id="hBar"></i><div><b id="hWho">Next delivery</b><span id="hAhead"></span></div></div>
   <div id="lives" class="chip" role="img" aria-label="3 feathers left"><img src="img/feather.webp" alt=""><img src="img/feather.webp" alt=""><img src="img/feather.webp" alt=""></div>
   <button id="pauseBtn" class="icon" type="button" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
   <div id="tape" role="img" aria-label="Height above the river"><i id="tWater"></i><i id="tBand">×2</i><i id="tBird"></i></div>
   <div id="powers"></div>
   <div id="toasts" aria-live="polite"></div>
+  <div id="banner" class="hidden"><b></b><span></span></div>
+  <div id="pop"></div>
+  <div id="edge"></div>
   <div id="warn" class="hidden">Banjir! Fly higher<br>or deliver to push it down</div>
   <div id="hint" class="hidden"><b id="hintT"></b><span id="hintP"></span></div>
   <div id="stick" class="hidden"><i></i></div>
@@ -35,14 +39,14 @@
 
 <main id="ui">
   <section id="s-title" class="screen">
-    <div><h1 class="logo" id="logo">Hornbill<br>Express</h1><p id="tagline">Fly kuih across Kuching before the river rises.</p><p id="eventLine" class="hidden"></p></div>
+    <div><h1 class="logo art" id="logo"><span data-t="Hornbill">Hornbill</span><br><span class="y" data-t="Express">Express</span></h1><p id="tagline">Fly kuih across Kuching before the river rises.</p><p id="bestLine" class="hidden"></p><p id="eventLine" class="hidden"></p></div>
     <div class="foot">
       <button id="flyBtn" class="btn big" type="button">Fly</button><p id="anyLine">Tap the screen, hit a key or pick up the controller</p>
       <nav id="menu">
-        <button class="icon" data-go="couriers" type="button" aria-label="Couriers"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7"/></svg></button>
-        <button class="icon" data-go="passport" type="button" aria-label="Landmark passport"><svg viewBox="0 0 24 24"><path d="M9 4h6v5l3 4v3H6v-3l3-4zM5 20h14"/></svg></button>
-        <button class="icon" data-go="board" type="button" aria-label="Leaderboard"><svg viewBox="0 0 24 24"><path d="M5 20v-7M12 20V5M19 20v-10"/></svg></button>
-        <button class="icon" data-go="settings" type="button" aria-label="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M6 6l2 2M16 16l2 2M6 18l2-2M16 8l2-2"/></svg></button>
+        <button class="icon" data-go="couriers" type="button" aria-label="Couriers"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7"/></svg><span>Hornbills</span></button>
+        <button class="icon" data-go="passport" type="button" aria-label="Landmark passport"><svg viewBox="0 0 24 24"><path d="M9 4h6v5l3 4v3H6v-3l3-4zM5 20h14"/></svg><span>Passport</span></button>
+        <button class="icon" data-go="board" type="button" aria-label="Leaderboard"><svg viewBox="0 0 24 24"><path d="M5 20v-7M12 20V5M19 20v-10"/></svg><span>Scores</span></button>
+        <button class="icon" data-go="settings" type="button" aria-label="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M6 6l2 2M16 16l2 2M6 18l2-2M16 8l2-2"/></svg><span>Settings</span></button>
       </nav>
     </div>
     <aside id="attract" class="card"><h2>Best flights today</h2><ol class="table" id="attractList"></ol><p id="prizeLine" class="hidden"></p></aside>
@@ -117,7 +121,7 @@
       <p class="mute">Scores stay on this device and are deleted after 7 days. <span id="perf"></span></p>
     </div>
   </section>
-  <section id="s-loading" class="screen"><h1 class="logo">Hornbill<br>Express</h1><p id="loadMsg">Getting the wind up</p></section>
+  <section id="s-loading" class="screen"><h1 class="logo art"><span data-t="Hornbill">Hornbill</span><br><span class="y" data-t="Express">Express</span></h1><p id="loadMsg">Getting the wind up</p><div id="bar"><i></i></div></section>
 </main>
 <button id="corner" type="button" tabindex="-1" aria-label="Staff"></button>
 <script type="module" src="main.js"></script>
