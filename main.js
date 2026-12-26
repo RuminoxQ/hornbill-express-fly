@@ -1,6 +1,6 @@
 // Hornbill Express · © 2026 Kiu Kwan Tai. All rights reserved.
 // Screens, controls (touch, mouse, keyboard, controller), sound and booth behaviour for the flying game.
-import { Flight, POWER, CEIL, STAMPS, clamp } from './game.js';
+import { Flight, DISTRICTS, POWER, CEIL, STAMPS, clamp } from './game.js';
 import { View, webglOK } from './view.js';
 import { BIRDS } from './models.js';
 import * as store from './store.js';
@@ -13,6 +13,7 @@ const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 const nth = (n) => n + (n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
 const coarse = matchMedia('(pointer: coarse)').matches, A = new Audio();
 let view, flight = null, demo, mode = 'loading', device = coarse ? 'touch' : 'keys', last = null, lastName = '', settingsFrom = 'title', goldNext = false, cut = true, isPractice = false;
+const AREAS = ['waterfront', 'bazaar', 'kampung', 'santubong'], preview = AREAS.indexOf(new URLSearchParams(location.search).get('area')); // ?area=bazaar starts there; those flights are not scored
 const timers = {}; const stop = (k) => { clearInterval(timers[k]); delete timers[k]; };
 
 // ------------------------------------------------------------ screens
@@ -39,8 +40,8 @@ function countUp(el, n, fmt) { const t0 = now(), go = () => { const u = S().redu
 function goTitle() { Object.keys(timers).forEach(stop); mode = 'title'; flight = null; A.stopMusic(); A.rain(0); view.setBird(store.db.courier); newDemo(); apply(); show('title'); }
 function start(again) {
   Object.keys(timers).forEach(stop); A.unlock(); if (S().lockFull) fullscreen(); if (S().kiosk) stayAwake();
-  isPractice = !again && S().practice && (S().kiosk || !store.db.practised); const gold = goldNext; goldNext = false; view.setBird(gold ? 'gold' : store.db.courier);
-  flight = new Flight({ settings: { ...S() }, practice: isPractice }); mode = 'play'; cut = true; hud = {}; hintKey = ''; $('toasts').innerHTML = ''; resetInput(); show(null); A.startMusic(now()); intro = S().reduceMotion ? 1 : 0; $('hud').classList.toggle('intro', intro < 1); $('pop').replaceChildren(); $('banner').classList.add('hidden'); veil();
+  isPractice = !again && preview < 0 && S().practice && (S().kiosk || !store.db.practised); const gold = goldNext; goldNext = false; view.setBird(gold ? 'gold' : store.db.courier);
+  flight = new Flight({ settings: { ...S() }, practice: isPractice }); if (preview >= 0) { flight.s = DISTRICTS.slice(0, preview).reduce((a, d) => a + d.len, 0) + 8; flight.nextAt = flight.s + 46; flight.ents = []; flight.spawn(); } mode = 'play'; cut = true; hud = {}; hintKey = ''; $('toasts').innerHTML = ''; resetInput(); show(null); A.startMusic(now()); intro = S().reduceMotion ? 1 : 0; $('hud').classList.toggle('intro', intro < 1); $('pop').replaceChildren(); $('banner').classList.add('hidden'); veil();
 }
 function pause() { if (mode !== 'play' || flight.dead) return; mode = 'paused'; A.stopMusic(); A.rain(0); openSettings('play'); }
 function resume() { mode = 'play'; resetInput(); show(null); A.startMusic(now()); }
@@ -52,9 +53,9 @@ document.querySelectorAll('[data-set]').forEach((e) => e.addEventListener(e.type
 
 const ENDS = { kite: 'Tangled in a kite string', mast: 'Bumped a boat mast', log: 'Hit a drift log', rock: 'Flew into the rocks', lights: 'Caught in the lights', bridge: 'Hit the footbridge', water: 'The river got you', street: 'Landed in the street', time: 'Time is up' };
 function finish() {
-  const r = flight.result(), entry = store.addScore(r); store.db.practised = true; store.save(); last = { r, entry }; mode = 'over'; A.stopMusic(); A.rain(0);
+  const r = flight.result(), entry = preview >= 0 ? {} : store.addScore(r); if (preview < 0) { store.db.practised = true; store.save(); } last = { r, entry }; mode = 'over'; A.stopMusic(); A.rain(0);
   const k = store.rank(r.dist); $('oTitle').textContent = ENDS[r.cause] || 'Good flight'; countUp($('oDist'), r.dist, metres); $('oRank').textContent = nth(k) + ' today'; $('oKuih').textContent = r.kuih; $('oBull').textContent = r.bulls; $('oTips').textContent = r.tips;
-  const got = r.landmarks.filter((l) => !store.passport(lastName).includes(l)); $('oStamp').textContent = got.length ? `New stamp${got.length > 1 ? 's' : ''}: ${got.join(', ')}` : ''; $('saveName').classList.remove('hidden'); show('over');
+  const got = r.landmarks.filter((l) => !store.passport(lastName).includes(l)); $('oStamp').textContent = got.length ? `New stamp${got.length > 1 ? 's' : ''}: ${got.join(', ')}` : ''; $('saveName').classList.toggle('hidden', preview >= 0); show('over'); if (preview >= 0) { $('oRank').textContent = 'Preview'; return; }
   if (S().kiosk) { if (k <= 10) timers.over = setTimeout(openName, 3500); else countdown($('oAuto'), S().attractAfter, goTitle); }
 }
 function countdown(el, n, done) { stop('count'); const say = () => { el.textContent = `Back to start in ${n} seconds`; }; say(); timers.count = setInterval(() => { n--; say(); if (n <= 0) { stop('count'); done(); } }, 1000); }

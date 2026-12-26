@@ -2,7 +2,7 @@
 // Draws a Flight: chase camera behind the bird, 40 m scenery blocks, light by time of day.
 import { THREE, BAKED, buildBird, buildChunk, copy, shared, CHUNK } from './models.js';
 import { U, Finish, buildSky, buildRidges, buildClouds, waterMaterial, edgeLight } from './fx.js';
-import { districtAt, DISTRICTS, LAP, STREET, BRIDGE_AT, clamp } from './game.js';
+import { districtAt, DISTRICTS, LAP, STREET, clamp } from './game.js';
 
 const TOD = {
   day: { top: '#2f8fd6', hor: '#d9f1f3', sun: '#fff1d0', si: 3.1, hs: '#cfe6ff', hg: '#93a06c', hi: 1.45, pos: [22, 30, 10], water: '#0f7f8a', near: '#45cfc0', far: 225, cl: '#ffffff', cs: '#a9c6dc', mt: '#4f8f8a', n: 0, rain: 0, rim: 0.55 },
@@ -54,7 +54,7 @@ export class View {
 
   chunkMesh(k, far) { // k = block number along the route
     const L = LAP / CHUNK, j = Math.abs(k) % L, D = districtAt(j * CHUNK + 1), n = Math.floor(D.d / CHUNK), id = D.info.id;
-    const sp = (id === 'waterfront' && n === Math.floor(BRIDGE_AT / CHUNK)) || (id === 'kampung' && n === Math.floor(D.info.stampAt / CHUNK)), key = sp ? id + 'S' : id + (n % (id === 'sea' ? 2 : 3));
+    const sp = n === Math.floor(D.info.stampAt / CHUNK), key = sp ? id + 'S' : id + (n % (id === 'sea' ? 2 : 3));
     if (!this.baked[key]) this.baked[key] = buildChunk(id, n % 3, sp); return copy(this.baked[key][far ? 'far' : 'near']);
   }
   // build one missing scenery block per call, so nothing stutters mid-flight
